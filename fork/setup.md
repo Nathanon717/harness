@@ -18,12 +18,37 @@ Run this in the Windows checkout. It changes Git config only, not the working tr
 ```bash
 cd /c/stuff/dev/harness
 git remote add upstream https://github.com/pingdotgg/t3code.git
+git config remote.upstream.fetch '+refs/heads/main:refs/remotes/upstream/main'
+git config remote.upstream.tagOpt --no-tags
+git config remote.upstream.pushurl no_push
 git fetch upstream
 git config rerere.enabled true
+git config fetch.prune true
+git config push.autoSetupRemote true
+git config core.fsmonitor true
+git config core.untrackedCache true
+git maintenance start
 gh repo set-default Nathanon717/harness   # needs the GitHub CLI
 ```
 
-`origin` is the fork. `upstream/main` is the pure mirror of upstream: never commit to it. The fetch also pulls hundreds of upstream release tags, so don't push `--tags` to `origin`.
+`origin` is the fork. `upstream` fetches only `main`, without tags, and can't be pushed to. Upstream has thousands of agent branches, and fetching them all slows every fetch. `upstream/main` only mirrors upstream; `main` takes it by merge (see [AGENTS.md](AGENTS.md)). If a checkout already fetched every branch, drop the extra refs in one call:
+
+```bash
+git for-each-ref --format='delete %(refname)' refs/remotes/upstream | grep -v ' refs/remotes/upstream/main$' | git update-ref --stdin
+```
+
+An older clone may also hold upstream's release tags. Don't push `--tags` to `origin`.
+
+### Symlinks on Windows
+
+Upstream tracks symlinks. Without Developer Mode, Git checks them out as small text files holding the target path. Only `.claude/skills` matters on Windows: without it, Claude Code doesn't load the project skills (`test-t3-app`, `test-t3-mobile`, …). The others are iOS sources under `apps/mobile` and `apps/mobile-nitro`, and `.repos/`. A directory junction needs no admin rights:
+
+```bash
+rm .claude/skills && cmd //c 'mklink /J .claude\skills .agents\skills'
+git update-index --skip-worktree .claude/skills
+```
+
+Before a merge that changes `.claude/skills`, run `git update-index --no-skip-worktree .claude/skills` and restore the file. With Developer Mode on, `git config core.symlinks true` and a fresh checkout of those paths make real symlinks instead.
 
 ## WSL environment
 

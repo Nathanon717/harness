@@ -26,7 +26,14 @@ The PC-specific part of [setup.md](setup.md): where things are on this machine, 
   ```
 
 - Test checkout: `~/t3-harness-wsl.op3DQ8/repo`, with pinned tools in `~/t3-harness-wsl.op3DQ8/tools`. In setup.md's `PATH` line, `TEST_ROOT=/home/athan/t3-harness-wsl.op3DQ8`. `vp i --frozen-lockfile` took 54 s and left the tree clean.
-- Fork remotes: `upstream` added and fetched, and `rerere` enabled. `gh` is not installed, so `gh repo set-default` is still to do.
+- Fork remotes and Git config: everything in setup.md's block, done 2026-12-09. The `.claude/skills` junction is in place.
+- GitHub CLI: no admin rights over remote control, so gh 2.106.1 is unpacked from the release zip into `%LOCALAPPDATA%\Programs\gh`, which is on the user `PATH`.
+
+## Still to do
+
+- Turn on Developer Mode (Settings → System → For developers), then switch to real symlinks (see setup.md, Symlinks on Windows). Needs someone at the PC to approve the UAC prompt.
+- Upgrade Git for Windows from 2.46.2 (`winget upgrade Git.Git`) to match the 2.56.1 in WSL. It installs into `C:\Program Files\Git`, so it also needs a UAC prompt approved at the PC.
+- Add `.agentfiles.json` (`{ "planFolder": "fork/plans", "commitReminder": true }`) so agentfiles sync writes the `Plan folder:` line and the commit-reminder hook runs here.
 
 ## Results
 
