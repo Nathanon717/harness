@@ -27,7 +27,7 @@ The PC-specific part of [setup.md](setup.md): where things are on this machine, 
 
 - Test checkout: `~/t3-harness-wsl.op3DQ8/repo`, with pinned tools in `~/t3-harness-wsl.op3DQ8/tools`. In setup.md's `PATH` line, `TEST_ROOT=/home/athan/t3-harness-wsl.op3DQ8`. `vp i --frozen-lockfile` took 54 s and left the tree clean.
 - Fork remotes and Git config: everything in setup.md's block, done 2026-12-09. The `.claude/skills` junction is in place.
-- GitHub CLI: no admin rights over remote control, so gh 2.106.1 is unpacked from the release zip into `%LOCALAPPDATA%\Programs\gh`, which is on the user `PATH`.
+- GitHub CLI: no admin rights over remote control, so gh 2.106.1 is unpacked from the release zip into `%LOCALAPPDATA%\Programs\gh`, which is on the user `PATH`. Logged in by device flow, with `gh repo set-default` done.
 
 ## Still to do
 
