@@ -50,6 +50,14 @@ git update-index --skip-worktree .claude/skills
 
 Before a merge that changes `.claude/skills`, run `git update-index --no-skip-worktree .claude/skills` and restore the file. With Developer Mode on, `git config core.symlinks true` and a fresh checkout of those paths make real symlinks instead.
 
+While the junction is in place, stage files by path. `git add -A` and `git add .` ignore `skip-worktree` here: they stage every skill file and delete the symlink. If that happens, take it back out of the index, restore the symlink entry from `main`, and set the flag again (`git rm --cached` clears it):
+
+```bash
+git rm -r -q --cached .claude/skills
+git update-index --add --cacheinfo 120000,$(git rev-parse main:.claude/skills),.claude/skills
+git update-index --skip-worktree .claude/skills
+```
+
 ## Telemetry off
 
 Upstream's product analytics and relay tracing are on by default. Set `DO_NOT_TRACK=1` on every machine that runs a T3 server, then restart the app. Nothing can turn telemetry back on while it is set, not even `T3CODE_TELEMETRY_ENABLED=true`.
@@ -150,6 +158,22 @@ node apps/web/node_modules/playwright/cli.js install --only-shell chromium
 ```
 
 `command -v node pnpm vp git` should give the `tools/node_modules/.bin` copies (node v26.13.1, pnpm 12.14.0) and `~/.local/git-2.56.1-bin/git`. With no Windows dirs on `PATH`, the dev server logs `spawn powershell.exe ENOENT` from the keep-awake inhibitor. That is only a warning.
+
+## Checking a fork branch
+
+Edit and commit in the Windows checkout, then check the commit in the WSL clone. From Windows, put the WSL commands in a script file and run `MSYS_NO_PATHCONV=1 wsl.exe bash /mnt/c/<path to script>`. Inline `wsl.exe bash -lc '…'` from Git Bash lost its variables, so `cd "$TEST_ROOT/repo"` failed and the rest ran in the wrong directory. Start the script with `set -e` and the `PATH` line above, then:
+
+```bash
+cd "$TEST_ROOT/repo"
+git -c safe.directory=/mnt/c/stuff/dev/harness fetch -q /mnt/c/stuff/dev/harness <branch>
+git diff --quiet HEAD FETCH_HEAD -- pnpm-lock.yaml || vp i --frozen-lockfile
+git checkout -q --detach FETCH_HEAD
+vp run check:changed <main sha> </dev/null
+```
+
+Pass the Windows `main` SHA to `check:changed`. With no ref it compares against the clone's `origin/main`, which is still the fork base, so every upstream file merged since then counts as changed, about 1,200 files at the first upstream merge. With the right base, a small web change took about 3 minutes, most of it lint. Leave out `--compact` when a step fails, because compact mode can print FAIL without saying why. The typecheck step can report a cached result in under a second. To run it fresh, use `vp run typecheck` from the package.
+
+The `test-t3-app` and `test-t3-mobile` skills drive T3's own Browser and Device panels. Their `preview_*` tools exist only for an agent running inside T3 Code, not for Claude Code in a terminal. From a terminal, run `vp run dev` in WSL and look at the change yourself.
 
 ## Test suites
 
