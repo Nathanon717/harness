@@ -50,6 +50,13 @@ git update-index --skip-worktree .claude/skills
 
 Before a merge that changes `.claude/skills`, run `git update-index --no-skip-worktree .claude/skills` and restore the file. With Developer Mode on, `git config core.symlinks true` and a fresh checkout of those paths make real symlinks instead.
 
+## Telemetry off
+
+Upstream's product analytics and relay tracing are on by default. Set `DO_NOT_TRACK=1` on every machine that runs a T3 server, then restart the app. Nothing can turn telemetry back on while it is set, not even `T3CODE_TELEMETRY_ENABLED=true`.
+
+- Windows: `[Environment]::SetEnvironmentVariable("DO_NOT_TRACK", "1", "User")` in PowerShell.
+- WSL or Linux: `export DO_NOT_TRACK=1` in `~/.profile`. The desktop app reads it from the login shell.
+
 ## WSL environment
 
 Run the Linux suites from a checkout under `~` in Ubuntu 24.04 WSL, not from `/mnt/c`.
