@@ -12,7 +12,7 @@ export function ContextWindowIndicator({
   const value =
     snapshot === null ? "–" : formatContextWindowTokens(snapshot.usedTokens, formattingLocale);
   return (
-    <div className="px-3 pb-1 font-mono text-muted-foreground text-xs tabular-nums">
+    <div className="px-3 pb-1 text-right font-mono text-muted-foreground text-xs tabular-nums">
       ctx {value}
     </div>
   );
