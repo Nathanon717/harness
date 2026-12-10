@@ -90,7 +90,10 @@ export function assertClaudeSubagentOutput(
     assert.isNull(childProjection.thread.activeProviderThreadId);
     assert.lengthOf(childProjection.runs, 0);
     assert.lengthOf(childProjection.providerThreads, 0);
-    assert.lengthOf(childProjection.providerTurns, 0);
+    // Fork: one settled turn carries the subagent's context size.
+    assert.lengthOf(childProjection.providerTurns, 1);
+    assert.equal(childProjection.providerTurns[0]?.status, "completed");
+    assert.isAbove(childProjection.providerTurns[0]?.tokenUsage?.usedTokens ?? 0, 0);
     assertExecutionNodeKinds(childProjection, ["root_turn", "tool_call"]);
     assertTurnItemTypes(childProjection, ["user_message", "dynamic_tool", "assistant_message"]);
     assertUserMessagesInclude(childProjection, [subagent.prompt]);

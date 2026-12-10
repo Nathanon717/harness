@@ -275,6 +275,7 @@ import {
   makeSubagentConversationArtifacts,
   subagentThreadTitle,
 } from "@t3tools/provider-core/server/subagentProjection";
+import { claudeSubagentContextUsageEvent } from "../../fork/claudeSubagentContextUsage.ts";
 
 export const CLAUDE_PROVIDER = ProviderDriverKind.make("claudeAgent");
 /** The query exited before the turn attached, so the prompt was never offered. */
@@ -13103,6 +13104,41 @@ export const makeClaudeAdapterV2 = Effect.fn("makeClaudeAdapterV2")(function* (
               });
             }
             return;
+          }
+
+          if (
+            message.type === "assistant" &&
+            frameParentToolUseId !== null &&
+            message.message.usage != null &&
+            message.message.model !== "<synthetic>"
+          ) {
+            const subagent = yield* resolveSubagentByToolUseId(context, frameParentToolUseId);
+            const now = yield* DateTime.now;
+            const tokenUsage = claudeProviderTurnTokenUsage(
+              message.message.usage,
+              null,
+              DateTime.formatIso(now),
+            );
+            if (subagent !== undefined && tokenUsage.inputTokens > 0) {
+              yield* emitProviderEvent(
+                claudeSubagentContextUsageEvent({
+                  driver: CLAUDE_PROVIDER,
+                  providerTurnId: idAllocator.derive.providerTurn({
+                    driver: CLAUDE_PROVIDER,
+                    nativeTurnId: `${subagent.childThreadId}:context`,
+                  }),
+                  childThreadId: subagent.childThreadId,
+                  childRootNodeId: subagent.childRootNodeId,
+                  providerThreadId: idAllocator.derive.providerThread({
+                    driver: CLAUDE_PROVIDER,
+                    nativeThreadId: `${subagent.childThreadId}:context`,
+                  }),
+                  startedAt: subagent.task.startedAt,
+                  now,
+                  tokenUsage,
+                }),
+              );
+            }
           }
 
           if (isClaudeBackgroundTasksChangedMessage(message)) {
