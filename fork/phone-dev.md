@@ -27,9 +27,30 @@ taskset -c 0-3 bash ./gradlew --no-daemon --max-workers=1 --console=plain \
 # → app/build/outputs/apk/debug/app-debug.apk (~170 MB; ~5 min warm)
 ```
 
+## Standalone app (no Metro)
+
+Metro dies with the agent session that started it, so for daily use the user runs **T3 Code Preview** (`com.t3tools.t3code.preview`): a release build with the JS bundle embedded. It installs next to the dev app and works with the PC asleep. Ship it a new APK after each finished feature.
+
+Same setup as above, with these changes. `T3CODE_MOBILE_UPDATES_ENABLED=0` stops it pulling upstream's OTA updates over fork code. R8 (`minifyReleaseWithR8`) runs out of heap at `-Xmx2g`; `-Xmx3g` works. Prebuild with `--clean`, since the dev variant's project has a different package; rebuild the dev app with a clean prebuild afterwards too.
+
+```bash
+export APP_VARIANT=preview T3CODE_MOBILE_UPDATES_ENABLED=0 EXPO_NO_GIT_STATUS=1 EXPO_NO_DOTENV=1 NODE_OPTIONS=--max-old-space-size=3072
+./node_modules/.bin/expo prebuild --clean --platform android --no-install
+cd android
+taskset -c 0-3 bash ./gradlew --no-daemon --max-workers=1 --console=plain \
+  -Dorg.gradle.jvmargs="-Xmx3g -XX:MaxMetaspaceSize=768m" \
+  -Pkotlin.compiler.execution.strategy=in-process \
+  -PreactNativeArchitectures=arm64-v8a app:assembleRelease
+# → app/build/outputs/apk/release/app-release.apk (~110 MB; ~17 min cold, ~6 min warm)
+```
+
+## Signing key
+
+Both builds are signed with WSL's `~/.android/debug.keystore` (cert SHA-256 `fac61745…3b9c`). Android installs an update only over an APK signed with the same key, so keep that file: losing it means uninstalling the apps, and their data, to update. Check with `apksigner verify --print-certs` before sending an APK.
+
 ## Deliver it
 
-Taildrop (`tailscale file cp`) timed out because the phone didn't answer. Instead, serve the APK over HTTP on the Tailscale address with Node. `node.exe` already has an inbound firewall rule for the Private profile, which the Tailscale interface uses. Send the user `http://100.101.71.59:8765/t3code-dev.apk` with `notify.mjs`. A ~15-line `http.createServer` that streams the file with `content-type: application/vnd.android.package-archive` is enough.
+Taildrop (`tailscale file cp`) timed out because the phone didn't answer. Instead, serve the APK over HTTP on the Tailscale address with Node. `node.exe` already has an inbound firewall rule for the Private profile, which the Tailscale interface uses. Send the user `http://100.101.71.59:8765/<name>.apk` with `notify.mjs`. A ~15-line `http.createServer` that streams the file with `content-type: application/vnd.android.package-archive` is enough. It stops when the session ends, so tell the user to download promptly.
 
 ## Run Metro (PC, Windows checkout)
 
@@ -42,6 +63,7 @@ APP_VARIANT=development REACT_NATIVE_PACKAGER_HOSTNAME=100.101.71.59 \
 ```
 
 - Never set `CI=1`: it turns off reloads.
+- Start it at the start of each mobile session; it doesn't survive the session. An orphaned Metro from an ended session can keep the port but hang, and the phone shows "Failed to download remote update". If `curl` to the manifest hangs, kill the port's owner and restart.
 - Run it as a background task. It can log `EMFILE: too many open files` during a burst of edits; a reload on the phone recovers.
 - In the dev launcher, the user enters `http://100.101.71.59:8081` by hand. Fetching dev servers and scanning the QR code only work on a shared LAN. Give the URL on its own line so no punctuation gets typed into the port.
 
@@ -53,7 +75,7 @@ Use the desktop install's CLI, which matches the running server's protocol:
 & "$env:USERPROFILE\.t3\bin\t3.cmd" pair --label "T3 Code Dev phone" --ttl 15m
 ```
 
-Give the user the `http://100.101.71.59:3773/pair#token=…` URL. The `t3code://` app link opens the store app, not the dev one, whose scheme is `t3code-dev`.
+Give the user the `http://100.101.71.59:3773/pair#token=…` URL. The `t3code://` app link opens the store app, not the dev or preview one, whose schemes are `t3code-dev` and `t3code-preview`.
 
 ## Checks
 
