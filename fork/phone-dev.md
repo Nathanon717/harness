@@ -23,9 +23,11 @@ cd android
 taskset -c 0-3 bash ./gradlew --no-daemon --max-workers=1 --console=plain \
   -Dorg.gradle.jvmargs="-Xmx2g -XX:MaxMetaspaceSize=768m" \
   -Pkotlin.compiler.execution.strategy=in-process \
-  -PreactNativeArchitectures=arm64-v8a app:assembleDebug
-# → app/build/outputs/apk/debug/app-debug.apk (~170 MB; ~5 min warm)
+  -PreactNativeArchitectures=arm64-v8a,x86_64 app:assembleDebug
+# → app/build/outputs/apk/debug/app-debug.apk
 ```
+
+The same APK installs on the phone and on the PC's x86_64 Android emulator (`Medium_Phone_API_36`, opened with T3 Code's device tools). The emulator can't run an arm64-only React Native APK: it crashes at launch with `couldn't find DSO to load: libreactnative.so`. The Preview build stays arm64-only, since it only goes to the phone. Prebuild with `--clean` if the last build was the Preview one.
 
 ## Standalone app (no Metro)
 
@@ -65,6 +67,7 @@ APP_VARIANT=development REACT_NATIVE_PACKAGER_HOSTNAME=100.101.71.59 \
 - Never set `CI=1`: it turns off reloads.
 - Start it at the start of each mobile session; it doesn't survive the session. An orphaned Metro from an ended session can keep the port but hang, and the phone shows "Failed to download remote update". If `curl` to the manifest hangs, kill the port's owner and restart.
 - Run it as a background task. It can log `EMFILE: too many open files` during a burst of edits; a reload on the phone recovers.
+- On the emulator, open `t3code-dev://expo-development-client/?url=http%3A%2F%2F100.101.71.59%3A8081`. The launcher's auto-found `172.23.160.1` (the WSL/Hyper-V adapter) stalls at "Downloading 99.9%" with an OkHttp chunked-encoding error.
 - In the dev launcher, the user enters `http://100.101.71.59:8081` by hand. Fetching dev servers and scanning the QR code only work on a shared LAN. Give the URL on its own line so no punctuation gets typed into the port.
 
 ## Pair the dev app with the PC's server
