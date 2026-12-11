@@ -248,6 +248,7 @@ import { useGlobalVoiceInput } from "../voice-input/VoiceInputProvider";
 import type { OrchestrationV2ProviderSession } from "@t3tools/contracts";
 import { voiceInputBlocksSubmission } from "@t3tools/client-runtime/voice-input";
 import { McpServerIconsProvider } from "./McpServerIconsContext";
+import { ContextWindowIndicator } from "../../fork/ContextWindowIndicator";
 
 export interface ThreadDetailScreenProps {
   readonly draftMode?: {
@@ -2076,6 +2077,7 @@ function ThreadDetailBody(
                         paddingBottom: composerBottomInset + 6,
                       }}
                     >
+                      <ContextWindowIndicator />
                       <ProviderSubagentBar
                         provider={providerSubagentProvider ?? null}
                         modelLabel={
