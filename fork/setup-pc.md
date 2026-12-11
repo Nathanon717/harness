@@ -28,6 +28,7 @@ The PC-specific part of [setup.md](setup.md): where things are on this machine, 
 - Test checkout: `~/t3-harness-wsl.op3DQ8/repo`, with pinned tools in `~/t3-harness-wsl.op3DQ8/tools`. In setup.md's `PATH` line, `TEST_ROOT=/home/athan/t3-harness-wsl.op3DQ8`. `vp i --frozen-lockfile` took 54 s and left the tree clean.
 - Fork remotes and Git config: everything in setup.md's block, done 2026-12-09. The `.claude/skills` junction is in place.
 - GitHub CLI: no admin rights over remote control, so gh 2.106.1 is unpacked from the release zip into `%LOCALAPPDATA%\Programs\gh`, which is on the user `PATH`. Logged in by device flow, with `gh repo set-default` done.
+- Windows desktop builds, for [update-app.ps1](update-app.ps1) (2026-12-11): Vite+ 1.10.0 from `irm https://vite.plus/ps1 | iex`, which stays in system-first mode because `C:\Program Files\nodejs` (24.5) exists, so the script puts vp's pinned Node 26 first on `PATH` itself. Rust 1.100.1 from `rustup-init.exe -y --profile minimal` in `~/.cargo/bin`. Visual Studio Community 2022 already had the C++ tools; the Spectre-mitigated libraries (`Microsoft.VisualStudio.Component.VC.Runtimes.x86.x64.Spectre`) were added through the VS installer with a UAC prompt. User env `T3CODE_DISABLE_AUTO_UPDATE=1` keeps official releases from updating over the fork's install.
 
 ## Still to do
 

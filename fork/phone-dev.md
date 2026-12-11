@@ -57,4 +57,4 @@ Give the user the `http://100.101.71.59:3773/pair#token=…` URL. The `t3code://
 
 ## Checks
 
-`vp` isn't installed on Windows. Copy the changed files into the WSL checkout and run `vp run typecheck`, `vp test run <files>` and `vp lint <files>` there, then restore that checkout to a clean state.
+`vp` on Windows is set up only for desktop builds (see setup-pc.md). Copy the changed files into the WSL checkout and run `vp run typecheck`, `vp test run <files>` and `vp lint <files>` there, then restore that checkout to a clean state.
