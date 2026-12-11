@@ -65,8 +65,9 @@ APP_VARIANT=development REACT_NATIVE_PACKAGER_HOSTNAME=100.101.71.59 \
 ```
 
 - Never set `CI=1`: it turns off reloads.
-- Start it at the start of each mobile session; it doesn't survive the session. An orphaned Metro from an ended session can keep the port but hang, and the phone shows "Failed to download remote update". If `curl` to the manifest hangs, kill the port's owner and restart.
-- Run it as a background task. It can log `EMFILE: too many open files` during a burst of edits; a reload on the phone recovers.
+- Start it detached so it survives the agent session and T3 Code restarting (the user asked for this). `~/t3-metro/metro.cmd` holds the command above and logs to `~/t3-metro/metro.log`; run it as a one-off scheduled task: `schtasks /create /tn t3-metro /sc once /st 23:59 /f /tr "cmd /c \"%USERPROFILE%\t3-metro\metro.cmd\""` then `schtasks /run /tn t3-metro`.
+- A stale Metro can keep the port but fail: the phone shows "Failed to download remote update", and the manifest (`curl -H 'expo-platform: android' -H 'accept: application/expo+json' http://100.101.71.59:8081/`) hangs or returns 500. Kill the port's owner (from `netstat -ano`) and start it again.
+- It can log `EMFILE: too many open files` during a burst of edits; a reload on the phone recovers.
 - On the emulator, open `t3code-dev://expo-development-client/?url=http%3A%2F%2F100.101.71.59%3A8081`. The launcher's auto-found `172.23.160.1` (the WSL/Hyper-V adapter) stalls at "Downloading 99.9%" with an OkHttp chunked-encoding error.
 - In the dev launcher, the user enters `http://100.101.71.59:8081` by hand. Fetching dev servers and scanning the QR code only work on a shared LAN. Give the URL on its own line so no punctuation gets typed into the port.
 
