@@ -11,7 +11,7 @@ export function ContextWindowIndicator({
   const formattingLocale = useFormattingLocale();
   if (snapshot === null) return null;
   return (
-    <div className="px-3 pb-1 text-right font-mono text-muted-foreground text-xs tabular-nums">
+    <div className="px-3 pb-1 text-right text-muted-foreground text-xs tabular-nums">
       ctx {formatContextWindowTokens(snapshot.usedTokens, formattingLocale)}
     </div>
   );

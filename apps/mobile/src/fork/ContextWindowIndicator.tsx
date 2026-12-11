@@ -38,7 +38,7 @@ export function ContextWindowIndicator() {
         );
   if (snapshot === null) return null;
   return (
-    <Text className="px-3 pb-1 text-right font-mono text-xs tabular-nums text-foreground-muted">
+    <Text className="px-3 pb-1 text-right text-xs tabular-nums text-foreground-muted">
       ctx {formatTokens(snapshot.usedTokens, locale)}
     </Text>
   );
