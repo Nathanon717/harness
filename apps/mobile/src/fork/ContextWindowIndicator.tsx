@@ -36,9 +36,10 @@ export function ContextWindowIndicator() {
           latestProviderTurnTokenUsage(keptProviderTurns(projection), projection, providerThread),
           providerThread,
         );
+  if (snapshot === null) return null;
   return (
     <Text className="px-3 pb-1 text-right font-mono text-xs tabular-nums text-foreground-muted">
-      ctx {snapshot === null ? "–" : formatTokens(snapshot.usedTokens, locale)}
+      ctx {formatTokens(snapshot.usedTokens, locale)}
     </Text>
   );
 }

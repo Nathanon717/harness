@@ -9,11 +9,10 @@ export function ContextWindowIndicator({
   readonly snapshot: ContextWindowSnapshot | null;
 }) {
   const formattingLocale = useFormattingLocale();
-  const value =
-    snapshot === null ? "–" : formatContextWindowTokens(snapshot.usedTokens, formattingLocale);
+  if (snapshot === null) return null;
   return (
     <div className="px-3 pb-1 text-right font-mono text-muted-foreground text-xs tabular-nums">
-      ctx {value}
+      ctx {formatContextWindowTokens(snapshot.usedTokens, formattingLocale)}
     </div>
   );
 }
