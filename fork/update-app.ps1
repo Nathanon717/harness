@@ -3,14 +3,17 @@
 #   powershell -ExecutionPolicy Bypass -File fork\update-app.ps1
 #   ... -BuildOnly                                      # build, don't install
 #   ... -Installer <path to an older T3-Code-x64.exe>   # roll back to a kept build
-param([string]$Installer, [switch]$BuildOnly)
+#   ... -Restart                                        # only restart the app on the service's server
+param([string]$Installer, [switch]$BuildOnly, [switch]$Restart)
 
 $ErrorActionPreference = 'Stop'
 $repo = Split-Path $PSScriptRoot -Parent
 $builds = Join-Path $env:USERPROFILE 't3-fork-builds'
 New-Item -ItemType Directory -Force $builds | Out-Null
 
-if ($Installer) {
+if ($Restart) {
+  $version = (& "$env:USERPROFILE\.t3\bin\t3.cmd" --version 2>$null) -replace '^t3 v', ''
+} elseif ($Installer) {
   $Installer = (Resolve-Path $Installer).Path
   $version = Split-Path (Split-Path $Installer -Parent) -Leaf
   $runtimeZip = Join-Path (Split-Path $Installer -Parent) "t3-$version-win32-x64.zip"
@@ -78,20 +81,33 @@ try {
   `$app | ForEach-Object { [void]`$_.CloseMainWindow() }
   `$app | Wait-Process -Timeout 15 -ErrorAction SilentlyContinue
   Get-Process | Where-Object { `$_.Path -eq `$exe } | Stop-Process -Force
-  Start-Process -FilePath '$Installer' -ArgumentList '/S' -Wait
-  # Pre-place the service runtime so `service install` finds it instead of downloading it.
-  `$runtime = Join-Path `$env:USERPROFILE '.t3\runtime\versions\$version'
-  if (-not (Test-Path (Join-Path `$runtime '.install-complete'))) {
-    `$unpack = "`$runtime.unpack"
-    Remove-Item -Recurse -Force `$runtime, `$unpack -ErrorAction SilentlyContinue
-    New-Item -ItemType Directory -Force `$unpack | Out-Null
-    & "`$env:SystemRoot\System32\tar.exe" -xf '$runtimeZip' -C `$unpack
-    Move-Item (Get-ChildItem `$unpack -Directory | Select-Object -First 1).FullName `$runtime
-    Remove-Item -Recurse -Force `$unpack
-    Set-Content -Path (Join-Path `$runtime '.install-complete') -Value '$version' -NoNewline
+  if (`$$(-not $Restart)) {
+    Start-Process -FilePath '$Installer' -ArgumentList '/S' -Wait
+    # Pre-place the service runtime so `service install` finds it instead of downloading it.
+    `$runtime = Join-Path `$env:USERPROFILE '.t3\runtime\versions\$version'
+    if (-not (Test-Path (Join-Path `$runtime '.install-complete'))) {
+      `$unpack = "`$runtime.unpack"
+      Remove-Item -Recurse -Force `$runtime, `$unpack -ErrorAction SilentlyContinue
+      New-Item -ItemType Directory -Force `$unpack | Out-Null
+      & "`$env:SystemRoot\System32\tar.exe" -xf '$runtimeZip' -C `$unpack
+      Move-Item (Get-ChildItem `$unpack -Directory | Select-Object -First 1).FullName `$runtime
+      Remove-Item -Recurse -Force `$unpack
+      Set-Content -Path (Join-Path `$runtime '.install-complete') -Value '$version' -NoNewline
+    }
+    & "`$env:USERPROFILE\.t3\bin\t3.cmd" $($serviceArgs -join ' ')
   }
-  & "`$env:USERPROFILE\.t3\bin\t3.cmd" $($serviceArgs -join ' ')
+  # Open the app only once the service's server owns ~/.t3. An app that starts first runs its
+  # own server, and the service then waits, reported as "needs an update or repair".
+  `$runtimeJson = Join-Path `$env:USERPROFILE '.t3\userdata\server-runtime.json'
+  for (`$i = 0; `$i -lt 90; `$i++) {
+    try {
+      `$owner = Get-Process -Id (Get-Content `$runtimeJson -Raw | ConvertFrom-Json).pid -ErrorAction Stop
+      if (`$owner.Path -like '*\.t3\runtime\versions\*') { break }
+    } catch {}
+    Start-Sleep -Seconds 1
+  }
   Start-Process -FilePath `$exe
+  Start-Sleep -Seconds 5
   `$status = (& "`$env:USERPROFILE\.t3\bin\t3.cmd" service status) -join ' '
   `$msg = if (`$status -match 'needs') { 'T3 Code $version installed, but the service needs attention: see t3-fork-builds\update.log' } else { 'T3 Code $version installed and running' }
   Write-Host `$msg
