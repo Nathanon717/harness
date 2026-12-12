@@ -2,6 +2,7 @@
 // backend, so nothing prints a pairing URL; this mints one from the live server with `pair`
 // and points it at the Vite origin, whose cookie is separate from the app's own.
 import * as NodeChildProcess from "node:child_process";
+import * as NodeFS from "node:fs";
 import * as NodeOS from "node:os";
 import * as NodePath from "node:path";
 
@@ -38,18 +39,19 @@ async function announcePairingUrl(webPort) {
       break;
     await new Promise((resolve) => setTimeout(resolve, 500));
   }
-  const pair = NodeChildProcess.spawn(
-    process.execPath,
-    [
-      "apps/server/src/bin.ts",
-      "pair",
-      "--base-dir",
-      NodePath.join(NodeOS.homedir(), ".t3"),
-      "--label",
-      "dev:live",
-    ],
-    { stdio: ["ignore", "pipe", "inherit"] },
-  );
+  // The installed app's CLI, not this checkout's: `pair` refuses to touch a database whose
+  // running server is older than the checkout's migrations.
+  const baseDir = NodePath.join(NodeOS.homedir(), ".t3");
+  const installedCli = NodePath.join(baseDir, "bin", "t3.cmd");
+  const pairArgs = ["pair", "--base-dir", baseDir, "--label", "dev:live"];
+  const pair = NodeFS.existsSync(installedCli)
+    ? NodeChildProcess.spawn(`"${installedCli}"`, pairArgs, {
+        shell: true,
+        stdio: ["ignore", "pipe", "inherit"],
+      })
+    : NodeChildProcess.spawn(process.execPath, ["apps/server/src/bin.ts", ...pairArgs], {
+        stdio: ["ignore", "pipe", "inherit"],
+      });
   let output = "";
   pair.stdout.on("data", (chunk) => (output += chunk));
   pair.on("exit", (code) => {
