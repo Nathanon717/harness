@@ -40,13 +40,17 @@ These failed at least once and passed on a rerun with one scenario per app:
 
 In a 6 GB WSL VM, the spreadsheet-preview scenarios can also get `dev:web` OOM-killed (exit 137) when run in batches. Every file from those crashes passed when rerun one per app.
 
-## Vitest on native Windows (3)
+## Vitest on native Windows (4)
 
 The setup above runs Vitest in WSL. Run from the Windows checkout after merging `upstream/main` at `8dea4e43b57` (Dec 12), these server tests fail:
 
 - `ClaudeAdapterV2.test.ts` > `forks a session from its original directory after the workspace root changes`: expects `/workspace`, gets `C:\workspace`.
 - `ClaudeAdapterV2.test.ts` > `starts the new version, and only for the model change`: `EPERM` creating a symlink in Temp (needs Developer Mode or admin).
 - `ClaudeReplayFixtures.integration.test.ts` > `command_output_streaming`: no streamed command output. It fails the same with upstream's unmodified `ClaudeAdapterV2.ts`, so the fork's hook isn't the cause. Not checked in WSL.
+
+Observed on Dec 14:
+
+- `ws.test.ts` > `getWorktreeThreadIds finds a thread that stores a symlink alias of the worktree`: Windows denied symlink creation in Temp with `EPERM` while setting up the test.
 
 ## Not run
 
