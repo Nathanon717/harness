@@ -29,12 +29,23 @@ export function SubagentTokens(props: {
   return <>{useSubagentTokens(props.environmentId, props.threadId) ?? props.fallback}</>;
 }
 
-/** A subagent's token count as its own label, or nothing before the first count. */
+/** A subagent's token count and a dot before the timer after it, or nothing before the first count. */
 export function SubagentTokensLabel(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId | null;
   readonly className: string;
 }) {
   const tokens = useSubagentTokens(props.environmentId, props.threadId);
-  return tokens === null ? null : <Text className={props.className}>{tokens}</Text>;
+  return tokens === null ? null : (
+    <>
+      <Text className={props.className}>{tokens}</Text>
+      <Text
+        accessibilityElementsHidden
+        importantForAccessibility="no"
+        className="text-xs text-foreground-muted"
+      >
+        ·
+      </Text>
+    </>
+  );
 }

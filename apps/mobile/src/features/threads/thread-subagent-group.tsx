@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { Pressable, View } from "react-native";
+import { Pressable } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -121,19 +121,17 @@ export function ThreadSubagentGroup(props: {
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />
             </WorkLogIconSlot>
-            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
-              <Text
-                numberOfLines={1}
-                className="min-w-0 shrink font-t3-medium text-sm text-foreground"
-              >
-                {presentation.title}
-              </Text>
-              <SubagentTokensLabel
-                environmentId={props.environmentId}
-                threadId={agent.childThreadId}
-                className="shrink-0 text-xs tabular-nums text-foreground-muted"
-              />
-            </View>
+            <Text
+              numberOfLines={1}
+              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
+            >
+              {presentation.title}
+            </Text>
+            <SubagentTokensLabel
+              environmentId={props.environmentId}
+              threadId={agent.childThreadId}
+              className="text-xs tabular-nums text-foreground-muted"
+            />
             <AgentElapsed agent={agent} />
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>
