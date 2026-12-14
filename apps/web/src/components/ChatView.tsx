@@ -4284,7 +4284,10 @@ export default function ChatView(props: ChatViewProps) {
                     }
                   >
                     <ChildThreadApprovals threadRef={activeThreadRef} />
-                    <ContextWindowIndicator snapshot={activeContextWindow} />
+                    <ContextWindowIndicator
+                      snapshot={activeContextWindow}
+                      threadRef={isServerThread ? activeThreadRef : null}
+                    />
                     <div className="relative">
                       <ComposerSurface.Shell contextRow={showComposerContextStrip}>
                         <ComposerSurface.Host

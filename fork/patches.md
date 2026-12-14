@@ -6,7 +6,7 @@ Every line the fork adds to an upstream file, so a merge conflict there is easy 
 
 Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndicator.tsx`.
 
-- `apps/web/src/components/ChatView.tsx`: one import line, and `<ContextWindowIndicator snapshot={activeContextWindow} />` right after `<ChildThreadApprovals …/>`, above the composer surface.
+- `apps/web/src/components/ChatView.tsx`: one import line, and `<ContextWindowIndicator>` right after `<ChildThreadApprovals …/>`, above the composer surface. It receives the context snapshot and the server thread reference for running step timers.
 - `apps/mobile/src/features/threads/ThreadComposer.tsx`: one import line, and `<ContextWindowIndicator />` right before `<ComposerSurface`. Code: `apps/mobile/src/fork/ContextWindowIndicator.tsx`.
 - `apps/mobile/src/features/threads/ThreadDetailScreen.tsx`: one import line, and `<ContextWindowIndicator />` right before `<ProviderSubagentBar`, since provider-native subagent threads render that bar instead of `ThreadComposer`.
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: one import line, and an `if (message.type === "assistant" && frameParentToolUseId !== null …)` block in `handleSdkMessageFrame`, right after the pending-subagent-frame buffering `return` and before `isClaudeBackgroundTasksChangedMessage`. Claude subagent threads have no provider turn, so it upserts one on the child thread with each subagent reply's usage. Code: `apps/server/src/fork/claudeSubagentContextUsage.ts`.
@@ -21,6 +21,8 @@ Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndic
 ## Command step events
 
 The server installs `t3-emit` shims in its state directory and accepts thread-scoped events. `apps/server/src/fork/CommandSteps.ts` tracks running steps and stores finished ones.
+
+Web and mobile show running timers through the existing context window indicator hooks above.
 
 - `apps/server/src/bin.ts`: dispatches the hidden `__t3-emit` command before loading the full CLI.
 - `apps/server/src/server.ts`: imports and registers the fork HTTP route and shim installer, and provides the shared command step service to HTTP and WebSocket routes.

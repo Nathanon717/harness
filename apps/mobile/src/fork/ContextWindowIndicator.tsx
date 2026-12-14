@@ -1,15 +1,21 @@
+import { toServerClock } from "@t3tools/client-runtime/clock";
 import {
   deriveLatestContextWindowSnapshot,
   keptProviderTurns,
   latestProviderTurnTokenUsage,
 } from "@t3tools/client-runtime/state/context-window";
 import { useLocale } from "gt-react-native";
+import { View } from "react-native";
 
 import { AppText as Text } from "../components/ui/AppText";
+import { useVisibleSecondClock } from "../features/threads/use-visible-second-clock";
+import { orchestrationEnvironment } from "../state/orchestration";
+import { useEnvironmentQuery } from "../state/query";
 import {
   useSelectedThreadProjection,
   useSelectedThreadVisibleTurnItems,
 } from "../state/use-thread-detail";
+import { useThreadSelection } from "../state/use-thread-selection";
 
 function formatTokens(value: number, locale: string): string {
   const fraction = (n: number) =>
@@ -22,8 +28,19 @@ function formatTokens(value: number, locale: string): string {
 
 export function ContextWindowIndicator() {
   const locale = useLocale();
+  const { selectedThreadDetailRef } = useThreadSelection();
   const projection = useSelectedThreadProjection()?.projection ?? null;
   const visibleTurnItems = useSelectedThreadVisibleTurnItems();
+  const { data: steps } = useEnvironmentQuery(
+    selectedThreadDetailRef === null
+      ? null
+      : orchestrationEnvironment.v2.commandSteps({
+          environmentId: selectedThreadDetailRef.environmentId,
+          input: { threadId: selectedThreadDetailRef.threadId },
+        }),
+  );
+  const hasSteps = selectedThreadDetailRef !== null && steps != null && steps.length > 0;
+  const now = useVisibleSecondClock(hasSteps);
   const providerThread =
     projection?.providerThreads.find(
       (thread) => thread.id === projection.thread.activeProviderThreadId,
@@ -36,10 +53,29 @@ export function ContextWindowIndicator() {
           latestProviderTurnTokenUsage(keptProviderTurns(projection), projection, providerThread),
           providerThread,
         );
-  if (snapshot === null) return null;
+  if (snapshot === null && !hasSteps) return null;
   return (
-    <Text className="px-3 pb-1 text-right text-xs tabular-nums text-foreground-muted">
-      ctx {formatTokens(snapshot.usedTokens, locale)}
-    </Text>
+    <View className="flex-row flex-wrap justify-end gap-x-3 gap-y-1 px-3 pb-1">
+      {hasSteps &&
+        steps.map(({ id, startedAt }) => {
+          const seconds = Math.max(
+            0,
+            Math.floor(
+              (toServerClock(selectedThreadDetailRef.environmentId, now) - startedAt) / 1000,
+            ),
+          );
+          const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+          return (
+            <Text key={id} className="max-w-full text-xs tabular-nums text-foreground-muted">
+              {id} {elapsed}
+            </Text>
+          );
+        })}
+      {snapshot !== null && (
+        <Text className="text-xs tabular-nums text-foreground-muted">
+          ctx {formatTokens(snapshot.usedTokens, locale)}
+        </Text>
+      )}
+    </View>
   );
 }
