@@ -46,6 +46,7 @@ The mobile agents sheet shows each subagent's token count in place of the status
 
 - `packages/contracts/src/rpc.ts`, `apps/server/src/auth/RpcAuthorization.ts`, `apps/server/src/observability/RpcInstrumentation.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/rpc/client.ts`, `packages/client-runtime/src/state/orchestration.ts`: one line or block each beside the `subscribeCommandSteps` hooks above.
 - `apps/mobile/src/features/threads/ThreadAgentsSheet.tsx`: one import line, and `<SubagentTokens … fallback={presentation.statusLabel} />` inside the agent row's status label `<Text>`.
+- `apps/mobile/src/features/threads/thread-subagent-group.tsx`: one import line and `View` in the `react-native` import. The in-chat agent row drops its status label and wraps its title in a row with `<SubagentTokensLabel …/>` after it.
 
 ## Plan formatting
 

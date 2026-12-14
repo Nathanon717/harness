@@ -1,6 +1,6 @@
 import { useAtomValue } from "@effect/atom-react";
 import { part, plural, useGT, useMessages } from "gt-react-native";
-import { Pressable } from "react-native";
+import { Pressable, View } from "react-native";
 import { StackActions, useNavigation } from "@react-navigation/native";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { isActiveSubagentStatus } from "@t3tools/client-runtime/state/subagentRuntime";
@@ -11,6 +11,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
+import { SubagentTokensLabel } from "../../fork/SubagentTokens";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
@@ -120,14 +121,20 @@ export function ThreadSubagentGroup(props: {
             <WorkLogIconSlot>
               <AgentMark item={agent} environmentId={props.environmentId} />
             </WorkLogIconSlot>
-            <Text
-              numberOfLines={1}
-              className="min-w-0 flex-1 font-t3-medium text-sm text-foreground"
-            >
-              {presentation.title}
-            </Text>
+            <View className="min-w-0 flex-1 flex-row items-center gap-1.5">
+              <Text
+                numberOfLines={1}
+                className="min-w-0 shrink font-t3-medium text-sm text-foreground"
+              >
+                {presentation.title}
+              </Text>
+              <SubagentTokensLabel
+                environmentId={props.environmentId}
+                threadId={agent.childThreadId}
+                className="shrink-0 text-xs tabular-nums text-foreground-muted"
+              />
+            </View>
             <AgentElapsed agent={agent} />
-            <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>
         );
