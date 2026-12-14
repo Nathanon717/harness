@@ -11,7 +11,9 @@ Add these calls to the project's scripts or test hooks so they run every time th
 
 Use 1–64 lowercase letters, digits, dots, underscores, or hyphens for the ID. Use the same ID at the start and end.
 
-Steps attach to the most recently started command still running in the thread. If the thread runs shell commands concurrently, a timer can disappear when a different command finishes.
+Steps attach to the most recently started command still running in the thread. If none is running, a step started from a background shell (such as Claude Code's background Bash) attaches to that shell and lasts until the shell exits. If the thread runs shell commands concurrently, a timer can disappear when a different command finishes.
+
+A step started by a provider's built-in subagent, such as Claude Code's Agent tool, usually gets no timer. Tasks delegated to their own T3 Code thread show timers in that thread.
 
 On Windows, scripts that run inside WSL (for example `wsl make test`) can call `t3-emit` too. WSL picks it up from the Windows `PATH`, and the step is reported through Windows.
 

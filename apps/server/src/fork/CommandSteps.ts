@@ -52,6 +52,14 @@ const make = Effect.gen(function* () {
       status TEXT NOT NULL
     )
   `;
+  // A background shell's command item settles at once; its roster entry outlives it.
+  const backgroundCommandItems = (threadId: ThreadId) => sql`
+    SELECT json_extract(task.value, '$.itemId')
+    FROM orchestration_v2_projection_provider_threads provider_thread,
+         json_each(provider_thread.payload_json, '$.pendingBackgroundTasks') task
+    WHERE provider_thread.thread_id = ${threadId}
+      AND json_extract(task.value, '$.kind') = 'command'
+  `;
   const lane = yield* Semaphore.make(1);
   const running = new Map<ThreadId, ReadonlyArray<RunningStep>>();
   const subscribers = new Map<ThreadId, Set<Queue.Queue<RunningCommandSteps>>>();
@@ -137,8 +145,9 @@ const make = Effect.gen(function* () {
       JOIN orchestration_v2_projection_threads thread ON thread.thread_id = item.thread_id
       WHERE item.thread_id = ${threadId}
         AND item.type = 'command_execution'
-        AND item.status = 'running'
-      ORDER BY json_extract(item.payload_json, '$.startedAt') DESC, item.ordinal DESC
+        AND (item.status = 'running' OR item.turn_item_id IN (${backgroundCommandItems(threadId)}))
+      ORDER BY item.status = 'running' DESC,
+               json_extract(item.payload_json, '$.startedAt') DESC, item.ordinal DESC
       LIMIT 1
     `;
       if (command === undefined) return;
@@ -155,22 +164,38 @@ const make = Effect.gen(function* () {
       ),
   );
 
+  const release = (threadId: ThreadId | null, finishedAt: number) =>
+    threadId === null || !running.has(threadId)
+      ? Effect.void
+      : lane.withPermit(
+          Effect.gen(function* () {
+            const held = yield* sql<{ readonly itemId: TurnItemId }>`
+              SELECT turn_item_id AS itemId
+              FROM orchestration_v2_projection_turn_items
+              WHERE thread_id = ${threadId} AND type = 'command_execution' AND status = 'running'
+              UNION ${backgroundCommandItems(threadId)}
+            `;
+            const heldIds = new Set(held.map((row) => row.itemId));
+            yield* finish(threadId, (step) => !heldIds.has(step.itemId), finishedAt, "interrupted");
+          }),
+        );
+
   const settle = (item: OrchestrationV2TurnItem) =>
     item.type === "command_execution" && !isOrchestrationV2WorkActive(item.status)
-      ? lane.withPermit(
-          finish(
-            item.threadId,
-            (step) => step.itemId === item.id,
-            DateTime.toEpochMillis(item.completedAt ?? item.updatedAt),
-            "interrupted",
-          ),
-        )
+      ? release(item.threadId, DateTime.toEpochMillis(item.completedAt ?? item.updatedAt))
       : Effect.void;
 
   const afterSequence = yield* sink.latestSequence({});
-  yield* sink.stream({ afterSequence, eventType: "turn-item.updated" }).pipe(
+  yield* Stream.merge(
+    sink.stream({ afterSequence, eventType: "turn-item.updated" }),
+    sink.stream({ afterSequence, eventType: "provider-thread.updated" }),
+  ).pipe(
     Stream.runForEach(({ event }) =>
-      event.type === "turn-item.updated" ? settle(event.payload) : Effect.void,
+      event.type === "turn-item.updated"
+        ? settle(event.payload)
+        : event.type === "provider-thread.updated"
+          ? release(event.payload.appThreadId, DateTime.toEpochMillis(event.occurredAt))
+          : Effect.void,
     ),
     Effect.catch((cause) =>
       Effect.logError("Could not follow command item settlements", { cause }),

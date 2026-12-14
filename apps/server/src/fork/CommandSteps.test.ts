@@ -3,10 +3,12 @@ import {
   EnvironmentId,
   EventId,
   type OrchestrationV2AppThread,
+  type OrchestrationV2ProviderThread,
   type OrchestrationV2TurnItem,
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  ProviderThreadId,
   type RunningCommandSteps,
   ThreadId,
   TurnItemId,
@@ -172,6 +174,86 @@ describe("CommandSteps", () => {
         [
           { project: projectId, id: "a", started_at: 70, duration_ms: 10, status: "ok" },
           { project: projectId, id: "b", started_at: 60, duration_ms: 40, status: "interrupted" },
+        ],
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("holds a background shell's step until its roster entry leaves", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sink = yield* EventSink.EventSinkV2;
+      const sql = yield* SqlClient.SqlClient;
+      const bgThreadId = ThreadId.make("background-command-step-thread");
+      const writeRoster = (
+        tasks: OrchestrationV2ProviderThread["pendingBackgroundTasks"],
+        ms: number,
+      ) =>
+        sink.write({
+          events: [
+            {
+              id: EventId.make(`roster-${ms}`),
+              type: "provider-thread.updated",
+              threadId: bgThreadId,
+              driver,
+              providerInstanceId,
+              occurredAt: at(ms),
+              payload: {
+                id: ProviderThreadId.make("background-provider-thread"),
+                driver,
+                providerInstanceId,
+                providerSessionId: null,
+                appThreadId: bgThreadId,
+                ownerNodeId: null,
+                nativeThreadRef: null,
+                nativeConversationHeadRef: null,
+                status: "idle",
+                firstRunOrdinal: null,
+                lastRunOrdinal: null,
+                handoffIds: [],
+                forkedFrom: null,
+                pendingBackgroundTasks: tasks,
+                contextUsage: null,
+                nativeMetadata: null,
+                goal: null,
+                createdAt: at(1),
+                updatedAt: at(ms),
+              },
+            },
+          ],
+        });
+      const frames = yield* Queue.unbounded<RunningCommandSteps>();
+      yield* steps.subscribe(bgThreadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(frames, frame)),
+        Effect.forkScoped,
+      );
+      assert.deepEqual(yield* Queue.take(frames), []);
+      const shell = {
+        taskId: "shell",
+        kind: "command",
+        itemId: TurnItemId.make("bg-shell"),
+      } as const;
+      yield* createThread(bgThreadId);
+      yield* writeCommand("bg-shell", 1, 20, undefined, bgThreadId);
+      yield* steps.emit(bgThreadId, { type: "start", id: "early", ts: 25 });
+      assert.deepEqual(yield* Queue.take(frames), [{ id: "early", startedAt: 25 }]);
+      yield* writeRoster([shell], 26);
+      yield* writeCommand("bg-shell", 1, 20, 30, bgThreadId);
+      yield* steps.emit(bgThreadId, { type: "start", id: "late", ts: 40 });
+      assert.deepEqual(yield* Queue.take(frames), [
+        { id: "early", startedAt: 25 },
+        { id: "late", startedAt: 40 },
+      ]);
+      yield* steps.emit(bgThreadId, { type: "end", id: "late", ts: 50 });
+      assert.deepEqual(yield* Queue.take(frames), [{ id: "early", startedAt: 25 }]);
+      yield* writeRoster([], 60);
+      assert.deepEqual(yield* Queue.take(frames), []);
+      assert.deepEqual(
+        yield* sql`SELECT id, status FROM fork_command_step_history
+                   WHERE id IN ('early', 'late') ORDER BY id`,
+        [
+          { id: "early", status: "interrupted" },
+          { id: "late", status: "ok" },
         ],
       );
     }).pipe(Effect.provide(services)),
