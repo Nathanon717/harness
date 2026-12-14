@@ -1,5 +1,6 @@
-import { assert, it } from "@effect/vitest";
+import { assert, describe, it } from "@effect/vitest";
 import {
+  EnvironmentId,
   EventId,
   type OrchestrationV2AppThread,
   type OrchestrationV2TurnItem,
@@ -11,18 +12,26 @@ import {
   TurnItemId,
 } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import { HttpRouter, HttpServer } from "effect/http";
+import * as NetAddress from "effect/net/NetAddress";
 import * as Option from "effect/Option";
 import * as Queue from "effect/Queue";
 import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
+import { ServerConfig } from "../config.ts";
+import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import * as McpSessionRegistry from "../mcp/McpSessionRegistry.ts";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 import * as EventStore from "../orchestration-v2/EventStore.ts";
 import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as Sqlite from "../persistence/Sqlite.ts";
+import { commandStepRoute } from "./commandStepCredential.ts";
+import * as CommandStepHttp from "./commandStepHttp.ts";
 import { CommandSteps, layer } from "./CommandSteps.ts";
 
 const stores = Layer.merge(
@@ -63,16 +72,32 @@ const thread: OrchestrationV2AppThread = {
   deletedAt: null,
 };
 
+const createThread = Effect.fnUntraced(function* (id: ThreadId) {
+  const sink = yield* EventSink.EventSinkV2;
+  yield* sink.write({
+    events: [
+      {
+        id: EventId.make(`${id}-created`),
+        type: "thread.created",
+        threadId: id,
+        occurredAt: thread.createdAt,
+        payload: { ...thread, id, lineage: { ...thread.lineage, rootThreadId: id } },
+      },
+    ],
+  });
+});
+
 const writeCommand = Effect.fnUntraced(function* (
   itemId: string,
   ordinal: number,
   startedAt: number,
   completedAt?: number,
+  owner = threadId,
 ) {
   const sink = yield* EventSink.EventSinkV2;
   const item: OrchestrationV2TurnItem = {
     id: TurnItemId.make(itemId),
-    threadId,
+    threadId: owner,
     runId: null,
     nodeId: null,
     providerThreadId: null,
@@ -93,7 +118,7 @@ const writeCommand = Effect.fnUntraced(function* (
       {
         id: EventId.make(`${itemId}:${item.status}`),
         type: "turn-item.updated",
-        threadId,
+        threadId: owner,
         driver,
         providerInstanceId,
         occurredAt: item.updatedAt,
@@ -103,10 +128,9 @@ const writeCommand = Effect.fnUntraced(function* (
   });
 });
 
-it.layer(services)("CommandSteps", (it) => {
+describe("CommandSteps", () => {
   it.effect("restarts steps, attaches to the newest running command and records completions", () =>
     Effect.gen(function* () {
-      const sink = yield* EventSink.EventSinkV2;
       const steps = yield* CommandSteps;
       const sql = yield* SqlClient.SqlClient;
       const frames = yield* Queue.unbounded<RunningCommandSteps>();
@@ -115,17 +139,7 @@ it.layer(services)("CommandSteps", (it) => {
         Effect.forkScoped,
       );
       assert.deepEqual(yield* Queue.take(frames), []);
-      yield* sink.write({
-        events: [
-          {
-            id: EventId.make("command-step-thread-created"),
-            type: "thread.created",
-            threadId,
-            occurredAt: thread.createdAt,
-            payload: thread,
-          },
-        ],
-      });
+      yield* createThread(threadId);
       yield* steps.emit(threadId, { type: "start", id: "unattached", ts: 15 });
       yield* writeCommand("older-command", 1, 20);
       yield* writeCommand("newer-command", 2, 30);
@@ -160,6 +174,115 @@ it.layer(services)("CommandSteps", (it) => {
           { project: projectId, id: "b", started_at: 60, duration_ms: 40, status: "interrupted" },
         ],
       );
-    }),
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("records a failed end in history", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sql = yield* SqlClient.SqlClient;
+      const failingThreadId = ThreadId.make("failing-command-step-thread");
+      yield* createThread(failingThreadId);
+      yield* writeCommand("failing-command", 1, 20, undefined, failingThreadId);
+      yield* steps.emit(failingThreadId, { type: "start", id: "build", ts: 30 });
+      yield* steps.emit(failingThreadId, { type: "end", id: "build", ts: 40, status: "failed" });
+      assert.deepEqual(
+        yield* sql`SELECT status FROM fork_command_step_history WHERE id = 'build'`,
+        [{ status: "fail" }],
+      );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("accepts only valid step events for the thread authorized by the bearer", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const registry = yield* McpSessionRegistry.__testing.make({ now: () => 1 }).pipe(
+        Effect.provide(
+          Layer.mergeAll(
+            NodeCrypto.layer,
+            Layer.succeed(
+              HttpServer.HttpServer,
+              HttpServer.make({
+                address: NetAddress.inetAddressFromIpStringUnsafe("127.0.0.1", 43123),
+                serve: () => Effect.die("The Web handler does not listen on a socket"),
+              }),
+            ),
+            Layer.succeed(ServerEnvironment.ServerEnvironment, {
+              getEnvironmentId: Effect.succeed(EnvironmentId.make("command-step-test")),
+              getDescriptor: Effect.die("Registry only needs the environment ID"),
+            }),
+          ),
+        ),
+      );
+      const { handler } = yield* Effect.acquireRelease(
+        Effect.sync(() =>
+          HttpRouter.toWebHandler(
+            CommandStepHttp.layer.pipe(
+              Layer.provide(Layer.succeed(CommandSteps, steps)),
+              Layer.provideMerge(Layer.succeed(McpSessionRegistry.McpSessionRegistry, registry)),
+              Layer.provide(ServerConfig.layerTest(process.cwd(), { prefix: "t3-step-http-" })),
+              Layer.provide(NodeServices.layer),
+            ),
+            { disableLogger: true },
+          ),
+        ),
+        ({ dispose }) => Effect.promise(dispose),
+      );
+      const routeThreadId = ThreadId.make("route-command-step-thread");
+      const otherThreadId = ThreadId.make("other-command-step-thread");
+      yield* createThread(routeThreadId);
+      yield* createThread(otherThreadId);
+      yield* writeCommand("route-command", 1, 20, undefined, routeThreadId);
+      yield* writeCommand("other-route-command", 1, 20, undefined, otherThreadId);
+      const { config } = yield* registry.issue({ threadId: routeThreadId, providerInstanceId });
+      const post = (body: string, authorization?: string) =>
+        Effect.promise(() =>
+          handler(
+            new Request(new URL(commandStepRoute, config.endpoint), {
+              method: "POST",
+              headers: {
+                "content-type": "application/json",
+                ...(authorization === undefined ? {} : { authorization }),
+              },
+              body,
+            }),
+          ),
+        );
+      const running = (id: ThreadId) =>
+        steps.subscribe(id).pipe(Stream.runHead, Effect.map(Option.getOrThrow));
+      const start = { type: "start", id: "build", ts: 30 };
+
+      for (const authorization of [undefined, "Bearer wrong", config.authorizationHeader]) {
+        assert.strictEqual((yield* post(JSON.stringify(start), authorization)).status, 401);
+        assert.deepEqual(yield* running(routeThreadId), []);
+      }
+
+      const bearer = config.commandStepAuthorizationHeader;
+      assert.isDefined(bearer);
+      yield* steps.emit(otherThreadId, { ...start, type: "start", ts: 25 });
+      assert.strictEqual(
+        (yield* post(JSON.stringify({ ...start, threadId: otherThreadId }), bearer)).status,
+        204,
+      );
+      const active = [{ id: "build", startedAt: 30 }];
+      const otherActive = [{ id: "build", startedAt: 25 }];
+      assert.deepEqual(yield* running(routeThreadId), active);
+      assert.deepEqual(yield* running(otherThreadId), otherActive);
+
+      for (const body of [
+        ...["Build", "", "a".repeat(65), "bad/id"].map((id) => JSON.stringify({ ...start, id })),
+        "{",
+        JSON.stringify({ ...start, type: "unknown", ts: 35 }),
+      ]) {
+        assert.strictEqual((yield* post(body, bearer)).status, 204);
+        assert.deepEqual(yield* running(routeThreadId), active);
+        assert.deepEqual(yield* running(otherThreadId), otherActive);
+      }
+
+      const end = { type: "end", id: "build", ts: 40, threadId: otherThreadId };
+      assert.strictEqual((yield* post(JSON.stringify(end), bearer)).status, 204);
+      assert.deepEqual(yield* running(routeThreadId), []);
+      assert.deepEqual(yield* running(otherThreadId), otherActive);
+    }).pipe(Effect.provide(services)),
   );
 });
