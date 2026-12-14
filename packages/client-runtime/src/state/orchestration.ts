@@ -187,6 +187,11 @@ export function createOrchestrationEnvironmentAtoms<R, E>(
         tag: WS_METHODS.subscribeCommandSteps,
         idleTtlMs: 0,
       }),
+      threadTokens: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+        label: "environment-data:fork:thread-tokens",
+        tag: WS_METHODS.subscribeThreadTokens,
+        idleTtlMs: 0,
+      }),
     },
     turnDiff: createEnvironmentRpcQueryAtomFamily(runtime, {
       label: "environment-data:orchestration:turn-diff",

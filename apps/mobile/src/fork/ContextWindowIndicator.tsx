@@ -17,7 +17,7 @@ import {
 } from "../state/use-thread-detail";
 import { useThreadSelection } from "../state/use-thread-selection";
 
-function formatTokens(value: number, locale: string): string {
+export function formatTokens(value: number, locale: string): string {
   const fraction = (n: number) =>
     new Intl.NumberFormat(locale, { maximumFractionDigits: 1, useGrouping: false }).format(n);
   if (value < 1_000) return `${Math.round(value)}`;

@@ -516,11 +516,14 @@ import {
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
 import { RunningCommandSteps } from "./fork/commandSteps.ts";
+import { ThreadTokenCount } from "./fork/threadTokens.ts";
 
 export { CommandStepId, CommandStepTimestamp, RunningCommandSteps } from "./fork/commandSteps.ts";
+export { ThreadTokenCount } from "./fork/threadTokens.ts";
 
 export const WS_METHODS = {
   subscribeCommandSteps: "fork.subscribeCommandSteps",
+  subscribeThreadTokens: "fork.subscribeThreadTokens",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
@@ -2496,6 +2499,13 @@ const WsSubscribeCommandStepsRpc = Rpc.make(WS_METHODS.subscribeCommandSteps, {
   stream: true,
 });
 
+const WsSubscribeThreadTokensRpc = Rpc.make(WS_METHODS.subscribeThreadTokens, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: ThreadTokenCount,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMetadata, {
   payload: Schema.Struct({}),
   success: TerminalMetadataStreamEvent,
@@ -2982,4 +2992,5 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
   WsSubscribeCommandStepsRpc,
+  WsSubscribeThreadTokensRpc,
 ).middleware(RpcScopeAuthorization);

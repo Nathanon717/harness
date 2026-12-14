@@ -43,6 +43,7 @@ import {
 import { InspectorSheetContext } from "../layout/workspace-inspector-sheet";
 import { SubagentMetadataSegments } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
+import { SubagentTokens } from "../../fork/SubagentTokens";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { useSubagentStop } from "./useSubagentStop";
@@ -436,7 +437,11 @@ function AgentRow(props: {
             textRole="label"
             className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
-            {presentation.statusLabel}
+            <SubagentTokens
+              environmentId={props.environmentId}
+              threadId={row.childThreadId}
+              fallback={presentation.statusLabel}
+            />
           </Text>
           <AgentElapsed row={row} tickSeconds={props.tickSeconds} />
           {presentation.runsOn !== null ? (

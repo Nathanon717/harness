@@ -3,6 +3,7 @@ import {
   type OrchestrationV2TurnItem,
   type ProjectId,
   type RunningCommandSteps,
+  type ThreadTokenCount,
   type ThreadId,
   type TurnItemId,
 } from "@t3tools/contracts";
@@ -16,6 +17,7 @@ import * as Stream from "effect/Stream";
 import * as SqlClient from "effect/sql/SqlClient";
 
 import * as EventSink from "../orchestration-v2/EventSink.ts";
+import { makeThreadTokens } from "./threadTokens.ts";
 
 type StepResult = "ok" | "failed";
 type StepStatus = StepResult | "interrupted";
@@ -34,6 +36,7 @@ interface RunningStep {
 interface CommandStepsShape {
   readonly emit: (threadId: ThreadId, event: StepEvent) => Effect.Effect<void>;
   readonly subscribe: (threadId: ThreadId) => Stream.Stream<RunningCommandSteps>;
+  readonly subscribeTokens: (threadId: ThreadId) => Stream.Stream<ThreadTokenCount>;
 }
 
 export class CommandSteps extends Context.Service<CommandSteps, CommandStepsShape>()(
@@ -203,7 +206,11 @@ const make = Effect.gen(function* () {
     Effect.forkScoped,
   );
 
-  return { emit, subscribe } satisfies CommandStepsShape;
+  return {
+    emit,
+    subscribe,
+    subscribeTokens: makeThreadTokens(sql, sink),
+  } satisfies CommandStepsShape;
 });
 
 export const layer = Layer.effect(CommandSteps, make);

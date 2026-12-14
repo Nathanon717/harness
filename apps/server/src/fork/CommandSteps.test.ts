@@ -8,8 +8,11 @@ import {
   ProjectId,
   ProviderDriverKind,
   ProviderInstanceId,
+  NodeId,
   ProviderThreadId,
+  ProviderTurnId,
   type RunningCommandSteps,
+  type ThreadTokenCount,
   ThreadId,
   TurnItemId,
 } from "@t3tools/contracts";
@@ -256,6 +259,56 @@ describe("CommandSteps", () => {
           { id: "late", status: "ok" },
         ],
       );
+    }).pipe(Effect.provide(services)),
+  );
+
+  it.effect("streams the thread's newest token count, starting from the stored one", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sink = yield* EventSink.EventSinkV2;
+      const tokenThreadId = ThreadId.make("token-thread");
+      const providerThreadId = ProviderThreadId.make("token-provider-thread");
+      const writeUsage = (turn: number, usedTokens: number, updatedAt: number) =>
+        sink.write({
+          events: [
+            {
+              id: EventId.make(`usage-${turn}-${updatedAt}`),
+              type: "provider-turn.updated",
+              threadId: tokenThreadId,
+              driver,
+              providerInstanceId,
+              occurredAt: at(updatedAt),
+              payload: {
+                id: ProviderTurnId.make(`token-turn-${turn}`),
+                providerThreadId,
+                nodeId: NodeId.make("token-node"),
+                runAttemptId: null,
+                nativeTurnRef: null,
+                ordinal: turn,
+                status: "running",
+                startedAt: at(updatedAt),
+                completedAt: null,
+                tokenUsage: { usedTokens, updatedAt: DateTime.formatIso(at(updatedAt)) },
+              },
+            },
+          ],
+        });
+      yield* createThread(tokenThreadId);
+      assert.isNull(
+        Option.getOrThrow(yield* steps.subscribeTokens(tokenThreadId).pipe(Stream.runHead)),
+      );
+      yield* writeUsage(1, 1_000, 10);
+      const frames = yield* Queue.unbounded<ThreadTokenCount>();
+      yield* steps.subscribeTokens(tokenThreadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(frames, frame)),
+        Effect.forkScoped,
+      );
+      assert.strictEqual(yield* Queue.take(frames), 1_000);
+      yield* writeUsage(2, 5_000, 30);
+      assert.strictEqual(yield* Queue.take(frames), 5_000);
+      yield* writeUsage(1, 2_000, 20);
+      yield* writeUsage(2, 8_000, 40);
+      assert.strictEqual(yield* Queue.take(frames), 8_000);
     }).pipe(Effect.provide(services)),
   );
 

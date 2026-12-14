@@ -40,6 +40,13 @@ When validating the packaged desktop app, run a project script that calls `t3-em
 - `packages/client-runtime/src/rpc/client.ts`: includes the step subscription in the streaming RPC tags.
 - `packages/client-runtime/src/state/orchestration.ts`: exposes the step subscription as a thread-scoped atom family.
 
+## Subagent token counts
+
+Mobile subagent rows show the child thread's token count in place of the status label, in the label's color, falling back to the label before the first count. The thread list is unchanged. The `fork.subscribeThreadTokens` stream starts from the thread's newest stored provider turn usage and follows `provider-turn.updated`; it rides on the `CommandSteps` service. Code: `apps/server/src/fork/threadTokens.ts`, `packages/contracts/src/fork/threadTokens.ts`, `apps/mobile/src/fork/SubagentTokens.tsx`.
+
+- `packages/contracts/src/rpc.ts`, `apps/server/src/auth/RpcAuthorization.ts`, `apps/server/src/observability/RpcInstrumentation.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/rpc/client.ts`, `packages/client-runtime/src/state/orchestration.ts`: one line or block each beside the `subscribeCommandSteps` hooks above.
+- `apps/mobile/src/features/threads/SubagentRow.tsx`, `ThreadAgentsSheet.tsx`, `ThreadWorkflowGroup.tsx` (workflow header and member rows), `thread-subagent-group.tsx`: one import line, and `<SubagentTokens … fallback={statusLabel} />` inside the status label's `<Text>`.
+
 ## Plan formatting
 
 Plan files carry protocol lines that sync rewrites verbatim, so the formatter must leave them alone.

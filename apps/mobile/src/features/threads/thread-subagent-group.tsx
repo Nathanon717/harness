@@ -11,6 +11,7 @@ import { environmentThreadDetails } from "../../state/threads";
 import { subagentCardElapsed } from "./subagent-card-presentation";
 import { SubagentProviderMark, useSubagentProvider } from "./SubagentRow";
 import { SubagentStatusDot } from "./SubagentStatusDot";
+import { SubagentTokens } from "../../fork/SubagentTokens";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 import { useVisibleSecondClock } from "./use-visible-second-clock";
 import { subagentThreadTarget } from "@t3tools/client-runtime/state/thread-subagents";
@@ -127,7 +128,13 @@ export function ThreadSubagentGroup(props: {
               {presentation.title}
             </Text>
             <AgentElapsed agent={agent} />
-            <Text className="text-xs text-foreground-muted">{presentation.statusLabel}</Text>
+            <Text className="text-xs text-foreground-muted">
+              <SubagentTokens
+                environmentId={props.environmentId}
+                threadId={agent.childThreadId}
+                fallback={presentation.statusLabel}
+              />
+            </Text>
             <SubagentStatusDot tone={presentation.tone} placement="sheet" />
           </WorkLogPressable>
         );

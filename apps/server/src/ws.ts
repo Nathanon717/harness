@@ -3163,6 +3163,8 @@ export const layerWsRpc = (
           providerSessionManager.subscribePromptSuggestion(input.threadId),
         [WS_METHODS.subscribeCommandSteps]: ({ threadId }) =>
           commandSteps?.subscribe(threadId) ?? Stream.succeed([]),
+        [WS_METHODS.subscribeThreadTokens]: ({ threadId }) =>
+          commandSteps?.subscribeTokens(threadId) ?? Stream.succeed(null),
         [WS_METHODS.workflowsSubscribe]: (input) =>
           input.changes === true ? workflows.watch : Workflows.wholeLists(workflows.watch),
         [WS_METHODS.workflowsCounts]: (_input) => workflows.counts,
