@@ -18,7 +18,7 @@ import * as SqlClient from "effect/sql/SqlClient";
 import * as EventSink from "../orchestration-v2/EventSink.ts";
 
 type StepResult = "ok" | "failed";
-type StepStatus = "ok" | "fail" | "interrupted";
+type StepStatus = StepResult | "interrupted";
 type StepEvent = { readonly id: string; readonly ts: number } & (
   | { readonly type: "start" }
   | { readonly type: "end"; readonly status?: StepResult | undefined }
@@ -127,12 +127,7 @@ const make = Effect.gen(function* () {
   const emit = Effect.fn("CommandSteps.emit")(
     function* (threadId: ThreadId, event: StepEvent) {
       if (event.type === "end") {
-        yield* finish(
-          threadId,
-          (step) => step.id === event.id,
-          event.ts,
-          event.status === "failed" ? "fail" : "ok",
-        );
+        yield* finish(threadId, (step) => step.id === event.id, event.ts, event.status ?? "ok");
         return;
       }
 

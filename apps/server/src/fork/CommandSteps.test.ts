@@ -188,7 +188,7 @@ describe("CommandSteps", () => {
       yield* steps.emit(failingThreadId, { type: "end", id: "build", ts: 40, status: "failed" });
       assert.deepEqual(
         yield* sql`SELECT status FROM fork_command_step_history WHERE id = 'build'`,
-        [{ status: "fail" }],
+        [{ status: "failed" }],
       );
     }).pipe(Effect.provide(services)),
   );
