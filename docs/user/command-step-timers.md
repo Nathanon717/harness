@@ -1,6 +1,8 @@
 # Command step timers
 
-When a project script announces a step, T3 Code shows a live timer such as `build 0:23` above the thread composer. The timer disappears when the step ends or its shell command finishes. This works in Claude Code and Codex threads on web, desktop, and the React Native mobile app.
+When a project script announces a step, T3 Code shows a live timer such as `build 0:23` above the thread composer. The timer disappears when the step ends or its shell command finishes. This works in Claude Code, Codex, and Antigravity threads on web, desktop, and the React Native mobile app.
+
+In Antigravity, the command needs network access to the local T3 Code server. If Antigravity’s terminal sandbox blocks that connection, the timer appears only when the command runs with access to the server.
 
 Add these calls to the project's scripts or test hooks so they run every time the project runs that step.
 

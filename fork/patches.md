@@ -32,6 +32,7 @@ When validating the packaged desktop app, run a project script that calls `t3-em
 - `packages/provider-core/src/server/mcpSession.ts`: adds the optional step bearer to the in-process session config.
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: prepends the shim directory to the adapter's PATH and adds the per-session URL and bearer to query launches.
 - `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: prepends the shim directory to the app-server PATH and adds the per-session URL and bearer to per-thread shell config.
+- `apps/server/src/provider/Drivers/AntigravityDriver.ts`: in `makeRuntime`, looks up the thread's MCP session using the ACP launch environment and adds the shim PATH, URL, and bearer when spawning `agy` for that thread.
 - `packages/contracts/src/rpc.ts`: imports and exports the fork schemas, declares `fork.subscribeCommandSteps` and registers its streaming RPC.
 - `apps/server/src/auth/RpcAuthorization.ts`: requires orchestration read access for the step subscription.
 - `apps/server/src/observability/RpcInstrumentation.ts`: registers the step subscription in the orchestration RPC aggregate.
