@@ -312,6 +312,59 @@ describe("CommandSteps", () => {
     }).pipe(Effect.provide(services)),
   );
 
+  it.effect("streams an ACP thread's count from its provider thread's context usage", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sink = yield* EventSink.EventSinkV2;
+      const acpThreadId = ThreadId.make("acp-token-thread");
+      const writeContext = (usedTokens: number, ms: number) =>
+        sink.write({
+          events: [
+            {
+              id: EventId.make(`acp-context-${ms}`),
+              type: "provider-thread.updated",
+              threadId: acpThreadId,
+              driver,
+              providerInstanceId,
+              occurredAt: at(ms),
+              payload: {
+                id: ProviderThreadId.make("acp-provider-thread"),
+                driver,
+                providerInstanceId,
+                providerSessionId: null,
+                appThreadId: acpThreadId,
+                ownerNodeId: null,
+                nativeThreadRef: null,
+                nativeConversationHeadRef: null,
+                status: "active",
+                firstRunOrdinal: null,
+                lastRunOrdinal: null,
+                handoffIds: [],
+                forkedFrom: null,
+                pendingBackgroundTasks: [],
+                contextUsage: { usedTokens, maxTokens: 1_000_000 },
+                nativeMetadata: null,
+                goal: null,
+                createdAt: at(1),
+                updatedAt: at(ms),
+              },
+            },
+          ],
+        });
+      yield* createThread(acpThreadId);
+      yield* writeContext(3_000, 10);
+      const frames = yield* Queue.unbounded<ThreadTokenCount>();
+      yield* steps.subscribeTokens(acpThreadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(frames, frame)),
+        Effect.forkScoped,
+      );
+      assert.isNull(yield* Queue.take(frames));
+      assert.strictEqual(yield* Queue.take(frames), 3_000);
+      yield* writeContext(9_000, 20);
+      assert.strictEqual(yield* Queue.take(frames), 9_000);
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("streams an Antigravity child's count from its subagent record", () =>
     Effect.gen(function* () {
       const steps = yield* CommandSteps;

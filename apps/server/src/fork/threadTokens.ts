@@ -14,8 +14,9 @@ type ChildUsage = {
 };
 
 /**
- * A thread's tokens in context as its latest provider turn reported them, then each update. A
- * native child with no provider turns (Antigravity) falls back to the count on its subagent record.
+ * A thread's tokens in context, newest first from its provider turns or, for ACP providers that
+ * report usage only on the provider thread, its `contextUsage`; then each update. A native child
+ * with no provider turns (Antigravity) falls back to the count on its subagent record.
  */
 export const makeThreadTokens =
   (sql: SqlClient.SqlClient, sink: EventSink.EventSinkV2["Service"]) =>
@@ -39,11 +40,33 @@ export const makeThreadTokens =
             ),
             Stream.filter((usage): usage is Usage => usage !== undefined),
           );
+        const [storedContext] = yield* sql<Usage>`
+          SELECT json_extract(payload_json, '$.contextUsage.usedTokens') AS usedTokens,
+                 updated_at AS updatedAt
+          FROM orchestration_v2_projection_provider_threads
+          WHERE thread_id = ${threadId}
+            AND json_extract(payload_json, '$.contextUsage.usedTokens') IS NOT NULL
+          ORDER BY julianday(updated_at) DESC
+          LIMIT 1
+        `;
+        const contextUpdates = sink
+          .stream({ threadId, afterSequence, eventType: "provider-thread.updated", bounded: true })
+          .pipe(
+            Stream.map(({ event }): Usage | undefined =>
+              event.type === "provider-thread.updated" && event.payload.contextUsage != null
+                ? {
+                    usedTokens: event.payload.contextUsage.usedTokens,
+                    updatedAt: DateTime.formatIso(event.payload.updatedAt),
+                  }
+                : undefined,
+            ),
+            Stream.filter((usage): usage is Usage => usage !== undefined),
+          );
         const childUpdates = yield* nativeChildUsage(sql, sink, threadId);
         // A late update to an older turn must not replace a newer count.
         return Stream.concat(
-          Stream.succeed(stored ?? null),
-          Stream.merge(updates, childUpdates),
+          Stream.fromIterable([stored ?? null, ...(storedContext ? [storedContext] : [])]),
+          Stream.mergeAll([updates, contextUpdates, childUpdates], { concurrency: "unbounded" }),
         ).pipe(
           Stream.scan(
             (): Usage | null => null,
