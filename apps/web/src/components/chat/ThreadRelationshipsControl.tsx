@@ -87,6 +87,7 @@ import { orchestrationEnvironment, threadTitlesRead } from "../../state/orchestr
 import { useAtomCommand } from "../../state/use-atom-command";
 import { useEnvironmentQuery } from "../../state/query";
 import { AgentElapsed } from "./AgentElapsed";
+import { SubagentTokens } from "../../fork/SubagentTokens";
 import { ThreadRelationshipIcon, threadRelationshipStatusLabel } from "./ThreadRelationshipIcon";
 import { ThreadLineageWorkflowRow } from "./ThreadLineageWorkflowRow";
 import { reconcileProjectedSubagent } from "./threadSubagentsPanel.logic";
@@ -983,6 +984,7 @@ export function ThreadRelationshipsPanel(props: {
           <span
             className={`shrink-0 text-2xs font-normal tabular-nums text-muted-foreground ${canStopWorkflow ? "min-w-6 text-end" : ""} ${trailingVisibilityClass}`}
           >
+            <SubagentTokens environmentId={props.environmentId} threadId={threadId} inline />
             <AgentElapsed agent={agent} compact />
           </span>
         ) : !isMergeTarget ? (

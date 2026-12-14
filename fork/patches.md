@@ -47,6 +47,8 @@ The mobile agents sheet shows each subagent's token count in place of the status
 - `packages/contracts/src/rpc.ts`, `apps/server/src/auth/RpcAuthorization.ts`, `apps/server/src/observability/RpcInstrumentation.ts`, `apps/server/src/ws.ts`, `packages/client-runtime/src/rpc/client.ts`, `packages/client-runtime/src/state/orchestration.ts`: one line or block each beside the `subscribeCommandSteps` hooks above.
 - `apps/mobile/src/features/threads/ThreadAgentsSheet.tsx`: one import line, and `<SubagentTokens … fallback={presentation.statusLabel} />` inside the agent row's status label `<Text>`.
 - `apps/mobile/src/features/threads/thread-subagent-group.tsx`: one import line. The in-chat agent row drops its status label and has `<SubagentTokensLabel …/>` before `<AgentElapsed>`.
+- `apps/web/src/components/chat/V2LifecycleRow.tsx`: one import line, and `<SubagentTokens …/>` before `<AgentElapsed>` in the in-chat subagent row's trailing part, so its activity text truncates earlier. Code: `apps/web/src/fork/SubagentTokens.tsx`.
+- `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`: one import line, and `<SubagentTokens … inline />` before the lineage row's compact `<AgentElapsed>`.
 
 ## Plan formatting
 
