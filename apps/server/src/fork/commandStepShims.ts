@@ -11,7 +11,7 @@ const cmdQuote = (value: string) => '"' + value.replaceAll("%", "%%") + '"';
 
 export const layer = Layer.effectDiscard(
   Effect.gen(function* () {
-    const { stateDir } = yield* ServerConfig;
+    const { stateDir, baseDir, devUrl } = yield* ServerConfig;
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
     const executable = yield* HostProcess.ExecutablePath;
@@ -46,22 +46,33 @@ export const layer = Layer.effectDiscard(
       "",
     ].join("\r\n");
 
+    const install = Effect.fn(function* (target: string) {
+      for (const [name, content] of [
+        ["t3-emit", shell],
+        ...(windows ? [["t3-emit.cmd", cmd]] : []),
+      ] as const) {
+        const file = path.join(target, name);
+        if ((yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""))) === content)
+          continue;
+        const temp = yield* fs.makeTempFile({ directory: target, prefix: ".t3-emit-" });
+        yield* fs
+          .writeFileString(temp, content)
+          .pipe(
+            Effect.andThen(fs.chmod(temp, 0o755)),
+            Effect.andThen(fs.rename(temp, file)),
+            Effect.ensuring(fs.remove(temp, { force: true }).pipe(Effect.ignore)),
+          );
+      }
+    });
+
     yield* fs.makeDirectory(directory, { recursive: true, mode: 0o700 });
-    for (const [name, content] of [
-      ["t3-emit", shell],
-      ...(windows ? [["t3-emit.cmd", cmd]] : []),
-    ] as const) {
-      const file = path.join(directory, name);
-      if ((yield* fs.readFileString(file).pipe(Effect.orElseSucceed(() => ""))) === content)
-        continue;
-      const temp = yield* fs.makeTempFile({ directory, prefix: ".t3-emit-" });
-      yield* fs
-        .writeFileString(temp, content)
-        .pipe(
-          Effect.andThen(fs.chmod(temp, 0o700)),
-          Effect.andThen(fs.rename(temp, file)),
-          Effect.ensuring(fs.remove(temp, { force: true }).pipe(Effect.ignore)),
-        );
+    yield* install(directory);
+    // Beside the desktop's `t3` launcher, which is on PATH, so project scripts can call
+    // `t3-emit` in any terminal; outside T3 Code the shim exits 0 before starting anything.
+    // Dev servers skip it: they must not write into the installed app's home.
+    const launcherDirectory = path.join(baseDir, "bin");
+    if (devUrl === undefined && (yield* fs.exists(launcherDirectory))) {
+      yield* install(launcherDirectory);
     }
   }).pipe(Effect.catch((cause) => Effect.logWarning("could not install t3-emit shims", { cause }))),
 );

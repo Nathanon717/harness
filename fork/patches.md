@@ -20,7 +20,7 @@ Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndic
 
 ## Command step events
 
-The server installs `t3-emit` shims in its state directory and accepts thread-scoped events. `apps/server/src/fork/CommandSteps.ts` tracks running steps and stores finished ones.
+The server installs `t3-emit` shims in its state directory, and (outside dev) beside the desktop's `t3` launcher in `<T3 home>/bin` so the command exists in every terminal. It accepts thread-scoped events. `apps/server/src/fork/CommandSteps.ts` tracks running steps and stores finished ones.
 
 Web and mobile show running timers through the existing context window indicator hooks above.
 

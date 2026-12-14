@@ -13,13 +13,12 @@ Steps attach to the most recently started command still running in the thread. I
 
 ## Package script
 
-This `package.json` example uses a POSIX shell and preserves the build's exit status.
+If the build fails, its step closes as interrupted when the command finishes.
 
 ```json
 {
   "scripts": {
-    "build": "tsc",
-    "build:timed": "if command -v t3-emit >/dev/null 2>&1; then t3-emit start build; fi; npm run build; result=$?; if command -v t3-emit >/dev/null 2>&1; then if [ \"$result\" -eq 0 ]; then t3-emit end build; else t3-emit end build --fail; fi; fi; exit \"$result\""
+    "build": "t3-emit start build && tsc && t3-emit end build"
   }
 }
 ```
@@ -41,4 +40,4 @@ afterAll(() => {
 });
 ```
 
-`t3-emit` does nothing outside T3 Code. The examples also handle shells where the shim is absent from `PATH`.
+T3 Code installs `t3-emit` next to its `t3` command, so scripts can call it in any terminal. Outside a T3 Code thread it does nothing and exits 0. On a machine without T3 Code the command is missing; in the Vitest example that is harmless, and in a package script it fails the script.
