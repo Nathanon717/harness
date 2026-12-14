@@ -216,6 +216,7 @@ import * as WorkspaceFileSystem from "../src/workspace/WorkspaceFileSystem.ts";
 import * as WorkspaceFolders from "../src/workspace/WorkspaceFolders.ts";
 import * as WorkspacePaths from "../src/workspace/WorkspacePaths.ts";
 import * as Ws from "../src/ws.ts";
+import { CommandSteps } from "../src/fork/CommandSteps.ts";
 import {
   diffWebSocketTransferTotals,
   measureHttpGet,
@@ -1565,7 +1566,7 @@ const runModeBenchmark = Effect.fn("wireBench.runModeBenchmark")(function* (
           Layer.provide(layerHttpAuth),
         ),
         layerSseRoute,
-        Ws.layer,
+        Ws.layer.pipe(Layer.provide(Layer.mock(CommandSteps)({}))),
       ).pipe(Layer.provide(ServerHttp.layerHttpCompression), Layer.provide(NodeHttpPlatform.layer));
 
       const serviceContext = yield* Layer.build(layerAllServices);

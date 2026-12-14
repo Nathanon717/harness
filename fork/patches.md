@@ -20,11 +20,17 @@ Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndic
 
 ## Command step events
 
-The server installs `t3-emit` shims in its state directory and accepts thread-scoped events. Implementation is in `apps/server/src/fork/commandStep*.ts`.
+The server installs `t3-emit` shims in its state directory and accepts thread-scoped events. `apps/server/src/fork/CommandSteps.ts` tracks running steps and stores finished ones.
 
 - `apps/server/src/bin.ts`: dispatches the hidden `__t3-emit` command before loading the full CLI.
-- `apps/server/src/server.ts`: imports and registers the fork HTTP route and shim installer.
+- `apps/server/src/server.ts`: imports and registers the fork HTTP route and shim installer, and provides the shared command step service to HTTP and WebSocket routes.
 - `apps/server/src/mcp/McpSessionRegistry.ts`: derives a step-only bearer at MCP credential issuance and resolves it against the same thread, liveness window and revocation. `McpSessionRegistry.test.ts` checks the credential boundary and revocation.
 - `packages/provider-core/src/server/mcpSession.ts`: adds the optional step bearer to the in-process session config.
 - `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: prepends the shim directory to the adapter's PATH and adds the per-session URL and bearer to query launches.
 - `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: prepends the shim directory to the app-server PATH and adds the per-session URL and bearer to per-thread shell config.
+- `packages/contracts/src/rpc.ts`: imports and exports the fork schemas, declares `fork.subscribeCommandSteps` and registers its streaming RPC.
+- `apps/server/src/auth/RpcAuthorization.ts`: requires orchestration read access for the step subscription.
+- `apps/server/src/observability/RpcInstrumentation.ts`: registers the step subscription in the orchestration RPC aggregate.
+- `apps/server/src/ws.ts`: passes the shared service into the socket handler and routes the subscription to it. `apps/server/src/ws.test.ts` and `apps/server/integration/wireTransferBenchmark.integration.test.ts` supply a service mock to their HTTP route fixtures.
+- `packages/client-runtime/src/rpc/client.ts`: includes the step subscription in the streaming RPC tags.
+- `packages/client-runtime/src/state/orchestration.ts`: exposes the step subscription as a thread-scoped atom family.

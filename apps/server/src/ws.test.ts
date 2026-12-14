@@ -100,6 +100,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 import * as VcsProcess from "./vcs/VcsProcess.ts";
 import * as ProviderInstallationGate from "./provider/ProviderInstallationGate.ts";
 import * as Ws from "./ws.ts";
+import { CommandSteps } from "./fork/CommandSteps.ts";
 import { type Rpc, RpcGroup, RpcMessage, RpcSerialization, RpcServer } from "effect/rpc";
 import * as RpcTest from "effect/rpc/RpcTest";
 import * as SqlClient from "effect/sql/SqlClient";
@@ -1779,6 +1780,7 @@ it.live.each([
       );
       const context = yield* Layer.build(
         HttpRouter.serve(Ws.layer, { disableListenLog: true }).pipe(
+          Layer.provide(Layer.mock(CommandSteps)({})),
           Layer.provideMerge(
             NodeHttpServer.layer(NodeHttp.createServer, {
               host: "127.0.0.1",

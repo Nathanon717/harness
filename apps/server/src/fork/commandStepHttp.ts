@@ -8,15 +8,17 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
+import { CommandStepId, CommandStepTimestamp } from "@t3tools/contracts";
 
 import { parseBearerToken } from "../auth/EnvironmentAuth.ts";
 import { McpSessionRegistry } from "../mcp/McpSessionRegistry.ts";
 import { commandStepRoute } from "./commandStepCredential.ts";
 import * as CommandStepShims from "./commandStepShims.ts";
+import { CommandSteps } from "./CommandSteps.ts";
 
 const fields = {
-  id: Schema.String.check(Schema.isPattern(/^[a-z0-9._-]{1,64}$/)),
-  ts: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  id: CommandStepId,
+  ts: CommandStepTimestamp,
 };
 
 const event = Schema.Union([
@@ -28,25 +30,29 @@ const event = Schema.Union([
   }),
 ]);
 
-const route = HttpRouter.add(
-  "POST",
-  commandStepRoute,
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest;
-    if (request.headers.origin !== undefined) return HttpServerResponse.empty({ status: 403 });
-    const registry = yield* McpSessionRegistry;
-    const scope = yield* registry.resolve(parseBearerToken(request) ?? "", "command-step");
-    if (scope === undefined) return HttpServerResponse.empty({ status: 401 });
+const route = (steps: CommandSteps["Service"]) =>
+  HttpRouter.add(
+    "POST",
+    commandStepRoute,
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      if (request.headers.origin !== undefined) return HttpServerResponse.empty({ status: 403 });
+      const registry = yield* McpSessionRegistry;
+      const scope = yield* registry.resolve(parseBearerToken(request) ?? "", "command-step");
+      if (scope === undefined) return HttpServerResponse.empty({ status: 401 });
 
-    const step = yield* HttpServerRequest.schemaBodyJson(event).pipe(
-      Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(512)),
-      Effect.orElseSucceed(() => undefined),
-    );
-    if (step !== undefined) {
-      yield* Effect.logInfo("command step", { threadId: scope.thread.threadId, ...step });
-    }
-    return HttpServerResponse.empty({ status: 204 });
-  }),
+      const step = yield* HttpServerRequest.schemaBodyJson(event).pipe(
+        Effect.provideService(HttpIncomingMessage.MaxBodySize, ByteSize.bytes(512)),
+        Effect.orElseSucceed(() => undefined),
+      );
+      if (step !== undefined) {
+        yield* steps.emit(scope.thread.threadId, step);
+      }
+      return HttpServerResponse.empty({ status: 204 });
+    }),
+  );
+
+export const layer = Layer.mergeAll(
+  Layer.unwrap(Effect.map(CommandSteps, route)),
+  CommandStepShims.layer,
 );
-
-export const layer = Layer.mergeAll(route, CommandStepShims.layer);

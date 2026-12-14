@@ -38,7 +38,7 @@
 > Begin your final response by repeating 1-4 for each time you did the check, and if there was
 > a time that you failed to check.
 
-Next: Phase 2
+Next: Phase 3
 
 ## Global context
 
@@ -59,6 +59,7 @@ Next: Phase 2
 - [plan] Each finished step is also stored as `{project, id, startedAt, durationMs, status}` for future ETA and slowdown features. v1 has no UI for this history.
 - [plan] UI is deliberately minimal: a timer above the composer, beside the existing fork `ctx 123k` indicator (`ContextWindowIndicator`, hooked in as listed in `fork/patches.md`). It shows each running step in the thread as `build 0:23`, and is hidden when no step is running. Finished steps, outcomes and per-command display are out of scope for v1. The timer ticks on the client from the start timestamp, about once a second, with no continuously repainting animation.
 - [plan] Clients: web, desktop (same web UI) and `apps/mobile`, which the user drives remotely from their Android phone. `apps/mobile-nitro` is not supported in v1.
+- [2] Read the running set through `createOrchestrationEnvironmentAtoms(...).v2.commandSteps` in the shared client runtime. Each subscription starts with the current set.
 - [plan] Fork rules (fork/AGENTS.md): fork code goes in each app's `src/fork/`. Upstream files get only minimal inserted hook lines, and each one is listed in `fork/patches.md`. Work on `main`.
 
 ## Phases
@@ -77,19 +78,10 @@ Next: Phase 2
 - An isolated Windows dev server logged both events for Claude Haiku 5.5 and Codex Luna under their respective threads. Plain cmd, PowerShell and Git Bash were silent and exited 0.
 - Targeted checks passed. The adapter test run excluded the two known Windows Claude failures listed in `fork/baseline.md`. The real-provider proof needed the dev server outside the sandbox for provider connectivity.
 
-### 2. Running steps are thread state that clients receive
+### 2. Running steps are thread state that clients receive [done]
 
-**Outcome:** Step events become each thread's set of running steps, following the Global context rules. A step remembers which `command_execution` item it attached to (the most recent running one), so it closes as `interrupted` when that command finishes. A repeated `start` restarts the step, and an `end` with no `start` is ignored. Clients receive the running set for a thread, it is correct after a reconnect, and each finished step is written to a history store.
-
-**Steps:**
-1. Choose where the running-step state lives and how clients get it: a field on existing thread state that already syncs, or a fork-side store with its own small subscription. Pick whichever needs fewer upstream edits and still gives a correct state after a reconnect. Read `docs/internals/01_architecture.md` and `16_performance-regressions.md` first: steps change rarely, and no per-tick data goes on the wire.
-2. Implement the attach and close rules as an Effect service in `apps/server/src/fork/`. Hook it into the event route from Phase 1 and into wherever a command item settles.
-3. Add the history store (`{project, id, startedAt, durationMs, status}`) following how other small fork or server tables are persisted.
-4. Expose the step state in `packages/client-runtime` so web and mobile can read it.
-
-**Verify:** Server tests cover attach, interrupted-on-exit, restart, orphan end and the history write, and pass with `vp test run <files>`. In a real thread, `t3-emit start a; sleep 1; t3-emit end a; t3-emit start b; exit 1` makes a client subscription see `a` running then gone, then `b` running then gone (interrupted), and the history store holds `a` ok and `b` interrupted. `vp run check <paths>` is clean.
-
-**Implementer notes:** Follow `docs/internals/15_testing.md`: no sleeps or polling in tests. List every upstream hook line in `fork/patches.md`.
+- `apps/server/src/fork/CommandSteps.ts` owns the running set and the SQLite history. The HTTP route and socket handler capture the same service when their layers are built. Request-local service lookup was missing that dependency in the live server.
+- A real Codex thread on the isolated Windows server delivered `[] → [a] → [] → [b] → []` over WebSocket. History recorded `a` as `ok` (1184 ms) and `b` as `interrupted` (109 ms). Focused tests cover reconnection snapshots, attachment, interruption, restart and orphan ends. Scoped checks and wire budgets passed.
 
 ### 3. The timer shows above the composer on web, desktop and phone
 

@@ -515,8 +515,12 @@ import {
 } from "./sourceControl.ts";
 import { VcsError } from "./vcs.ts";
 import { Project, ProjectMutation, ProjectMutationError } from "./project.ts";
+import { RunningCommandSteps } from "./fork/commandSteps.ts";
+
+export { CommandStepId, CommandStepTimestamp, RunningCommandSteps } from "./fork/commandSteps.ts";
 
 export const WS_METHODS = {
+  subscribeCommandSteps: "fork.subscribeCommandSteps",
   projectsListEntries: "projects.listEntries",
   projectsListIgnoredFiles: "projects.listIgnoredFiles",
   projectsReadFile: "projects.readFile",
@@ -2485,6 +2489,13 @@ const WsOrchestrationV2SubscribePromptSuggestionRpc = Rpc.make(
   },
 );
 
+const WsSubscribeCommandStepsRpc = Rpc.make(WS_METHODS.subscribeCommandSteps, {
+  payload: Schema.Struct({ threadId: ThreadId }),
+  success: RunningCommandSteps,
+  error: EnvironmentAuthorizationError,
+  stream: true,
+});
+
 const WsSubscribeTerminalMetadataRpc = Rpc.make(WS_METHODS.subscribeTerminalMetadata, {
   payload: Schema.Struct({}),
   success: TerminalMetadataStreamEvent,
@@ -2970,4 +2981,5 @@ export const WsRpcGroup = RpcGroup.make(
   WsOrchestrationV2SubscribeThreadRpc,
   WsOrchestrationV2SubscribeCommandOutputRpc,
   WsOrchestrationV2SubscribePromptSuggestionRpc,
+  WsSubscribeCommandStepsRpc,
 ).middleware(RpcScopeAuthorization);
