@@ -38,3 +38,9 @@ When validating the packaged desktop app, run a project script that calls `t3-em
 - `apps/server/src/ws.ts`: passes the shared service into the socket handler and routes the subscription to it. `apps/server/src/ws.test.ts` and `apps/server/integration/wireTransferBenchmark.integration.test.ts` supply a service mock to their HTTP route fixtures.
 - `packages/client-runtime/src/rpc/client.ts`: includes the step subscription in the streaming RPC tags.
 - `packages/client-runtime/src/state/orchestration.ts`: exposes the step subscription as a thread-scoped atom family.
+
+## Plan formatting
+
+Plan files carry protocol lines that sync rewrites verbatim, so the formatter must leave them alone.
+
+- `vite.config.ts`: `"fork/plans/**"` in `fmt.ignorePatterns`, after `".macroscope/ignore.md"`.

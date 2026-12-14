@@ -355,6 +355,7 @@ export default defineConfig({
       "infra/task-cache/vendor/**",
       // Macroscope requires one glob per line; Markdown formatting corrupts it.
       ".macroscope/ignore.md",
+      "fork/plans/**",
       ".alchemy",
       "dist",
       "dist-electron",
