@@ -23,7 +23,6 @@ import { cn } from "../../lib/cn";
 import { useThreadShell } from "../../state/entities";
 import { SubagentProviderSegment, useSubagentProvider, type SubagentProvider } from "./SubagentRow";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
-import { SubagentTokens } from "../../fork/SubagentTokens";
 import {
   nextWorkflowSelection,
   resolveSubagentRowPresentation,
@@ -83,12 +82,7 @@ export function ThreadWorkflowGroup(props: {
               textRole="label"
               className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[tone])}
             >
-              <SubagentTokens
-                environmentId={props.environmentId}
-                threadId={null}
-                reportedTokens={group.workflow.usage?.totalTokens}
-                fallback={statusLabel}
-              />
+              {statusLabel}
             </Text>
             <WorkflowElapsed timing={group.workflow} />
           </>
@@ -235,12 +229,7 @@ function WorkflowMemberRow(props: {
             textRole="label"
             className={cn("shrink-0 font-t3-medium", SUBAGENT_TONE_TEXT_CLASS[presentation.tone])}
           >
-            <SubagentTokens
-              environmentId={props.environmentId}
-              threadId={threadId}
-              reportedTokens={member.usage?.totalTokens}
-              fallback={presentation.statusLabel}
-            />
+            {presentation.statusLabel}
           </Text>
           <WorkflowElapsed timing={member} />
           {providerName !== null || labels.length > 0 ? (

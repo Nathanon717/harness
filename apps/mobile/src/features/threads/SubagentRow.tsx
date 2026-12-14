@@ -17,7 +17,6 @@ import { ProviderIcon, ProviderInstanceIcon } from "../../components/ProviderIco
 import { cn } from "../../lib/cn";
 import { useEnvironmentServerConfig, useProject, useThreadShell } from "../../state/entities";
 import { SUBAGENT_TONE_TEXT_CLASS, SubagentStatusDot } from "./SubagentStatusDot";
-import { SubagentTokens } from "../../fork/SubagentTokens";
 import { resolveSubagentRowPresentation } from "./threadAgentsPresentation";
 
 type SubagentRowSubagent = Pick<
@@ -78,11 +77,7 @@ export function SubagentRow(props: {
                 SUBAGENT_TONE_TEXT_CLASS[presentation.tone],
               )}
             >
-              <SubagentTokens
-                environmentId={props.environmentId}
-                threadId={props.subagent.childThreadId}
-                fallback={presentation.statusLabel}
-              />
+              {presentation.statusLabel}
             </Text>
             {presentation.runsOn !== null ? (
               <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">

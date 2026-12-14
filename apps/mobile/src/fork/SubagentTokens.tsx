@@ -7,12 +7,11 @@ import { formatTokens } from "./ContextWindowIndicator";
 
 /**
  * A subagent's token count in place of its status label, inside the label's own Text so it
- * keeps that color. Its child thread's live count wins over the provider's reported total.
+ * keeps that color.
  */
 export function SubagentTokens(props: {
   readonly environmentId: EnvironmentId;
   readonly threadId: ThreadId | null;
-  readonly reportedTokens?: number | undefined;
   readonly fallback: string;
 }) {
   const locale = useLocale();
@@ -24,6 +23,6 @@ export function SubagentTokens(props: {
           input: { threadId: props.threadId },
         }),
   );
-  const tokens = data ?? props.reportedTokens ?? null;
-  return <>{tokens === null ? props.fallback : `${formatTokens(tokens, locale)} tokens`}</>;
+  const tokens = data ?? null;
+  return <>{tokens === null ? props.fallback : formatTokens(tokens, locale)}</>;
 }
