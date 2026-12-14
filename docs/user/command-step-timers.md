@@ -9,6 +9,8 @@ Add these calls to the project's scripts or test hooks so they run every time th
 
 Use 1–64 lowercase letters, digits, dots, underscores, or hyphens for the ID. Use the same ID at the start and end.
 
+Steps attach to the most recently started command still running in the thread. If the thread runs shell commands concurrently, a timer can disappear when a different command finishes.
+
 ## Package script
 
 This `package.json` example uses a POSIX shell and preserves the build's exit status.

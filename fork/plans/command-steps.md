@@ -38,7 +38,7 @@
 > Begin your final response by repeating 1-4 for each time you did the check, and if there was
 > a time that you failed to check.
 
-Next: Phase 3
+Plan complete
 
 ## Global context
 
@@ -59,6 +59,7 @@ Next: Phase 3
 - [plan] Each finished step is also stored as `{project, id, startedAt, durationMs, status}` for future ETA and slowdown features. v1 has no UI for this history.
 - [plan] UI is deliberately minimal: a timer above the composer, beside the existing fork `ctx 123k` indicator (`ContextWindowIndicator`, hooked in as listed in `fork/patches.md`). It shows each running step in the thread as `build 0:23`, and is hidden when no step is running. Finished steps, outcomes and per-command display are out of scope for v1. The timer ticks on the client from the start timestamp, about once a second, with no continuously repainting animation.
 - [plan] Clients: web, desktop (same web UI) and `apps/mobile`, which the user drives remotely from their Android phone. `apps/mobile-nitro` is not supported in v1.
+- [3] User ruling: the Android check passed on the phone. `build` and then `test` appeared beside `ctx`, ticked, kept counting after the app was backgrounded and reopened mid-step, and disappeared at the end. Phase 3 Verify is satisfied once the web check and scoped checks stand.
 - [2] Read the running set through `createOrchestrationEnvironmentAtoms(...).v2.commandSteps` in the shared client runtime. Each subscription starts with the current set.
 - [plan] Fork rules (fork/AGENTS.md): fork code goes in each app's `src/fork/`. Upstream files get only minimal inserted hook lines, and each one is listed in `fork/patches.md`. Work on `main`.
 
@@ -83,16 +84,8 @@ Next: Phase 3
 - `apps/server/src/fork/CommandSteps.ts` owns the running set and the SQLite history. The HTTP route and socket handler capture the same service when their layers are built. Request-local service lookup was missing that dependency in the live server.
 - A real Codex thread on the isolated Windows server delivered `[] → [a] → [] → [b] → []` over WebSocket. History recorded `a` as `ok` (1184 ms) and `b` as `interrupted` (109 ms). Focused tests cover reconnection snapshots, attachment, interruption, restart and orphan ends. Scoped checks and wire budgets passed.
 
-### 3. The timer shows above the composer on web, desktop and phone
+### 3. The timer shows above the composer on web, desktop and phone [done]
 
-**Outcome:** Above the composer, next to `ctx 123k`, each running step shows as `build 0:23`, ticking live, and disappears when the step ends. This works on web (and so desktop) and in `apps/mobile`, and it's verified on the user's Android phone through the T3 Code Dev app. A short user doc explains how a project adds `t3-emit` calls.
-
-**Steps:**
-1. Render the timer from the existing `ContextWindowIndicator` components (`apps/web/src/fork/` and `apps/mobile/src/fork/`), or from a sibling fork component placed beside them, so the existing hook lines in `fork/patches.md` cover it if possible. Read `docs/internals/10_web-ui.md` and `11_mobile-layout.md` first.
-2. Drive the ticking from one shared ~1 s interval that runs only while a step is running.
-3. Check it at ~400 px width on web.
-4. Ship to the phone following `fork/phone-dev.md` (JS-only changes need no new APK). Ask the user to open a thread on their phone where a command emits steps, and confirm it looks right, including correct elapsed time after backgrounding and reopening the app mid-step.
-5. Write short `docs/user/` guidance: what the feature does, the two commands, an example in a `package.json` script and in a test suite's setup/teardown, and the fact that `t3-emit` does nothing outside T3 Code.
-6. Update `fork/patches.md` with any new hook lines.
-
-**Verify:** A real thread in the `test-t3-app` flow shows the timer appear, tick and disappear on web. The user confirms the same on their phone, including after reopening the app. `vp run check <paths>` is clean.
+- The fork's web and React Native `ContextWindowIndicator` components show running steps. Project setup is documented in `docs/user/command-step-timers.md`.
+- A real Codex thread at 400 px showed both timers appear, tick, and disappear. Scoped checks passed. The user confirmed the same behavior on Android, including elapsed time after backgrounding and reopening the app.
+- Windows Metro needed two workers to start reliably. See `fork/phone-dev.md`. The packaged desktop CLI and shim paths still need a smoke test.

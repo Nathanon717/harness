@@ -24,6 +24,8 @@ The server installs `t3-emit` shims in its state directory and accepts thread-sc
 
 Web and mobile show running timers through the existing context window indicator hooks above.
 
+When validating the packaged desktop app, run a project script that calls `t3-emit` from an agent shell and check that its timer appears. The dev server verification leaves the packaged CLI and shim paths untested.
+
 - `apps/server/src/bin.ts`: dispatches the hidden `__t3-emit` command before loading the full CLI.
 - `apps/server/src/server.ts`: imports and registers the fork HTTP route and shim installer, and provides the shared command step service to HTTP and WebSocket routes.
 - `apps/server/src/mcp/McpSessionRegistry.ts`: derives a step-only bearer at MCP credential issuance and resolves it against the same thread, liveness window and revocation. `McpSessionRegistry.test.ts` checks the credential boundary and revocation.
