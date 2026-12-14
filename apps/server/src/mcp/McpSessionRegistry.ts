@@ -10,6 +10,7 @@ import { HttpServer } from "effect/http";
 import * as NetAddress from "effect/net/NetAddress";
 
 import * as ServerEnvironment from "../environment/ServerEnvironment.ts";
+import { commandStepBearer, hashCommandStepBearer } from "../fork/commandStepCredential.ts";
 import * as McpInvocationContext from "./McpInvocationContext.ts";
 import * as McpProviderSession from "@t3tools/provider-core/server/mcpSession";
 import { routineSpan } from "@t3tools/shared/observability";
@@ -31,6 +32,7 @@ export interface McpSessionRegistryShape {
   readonly issue: (request: McpCredentialRequest) => Effect.Effect<McpIssuedCredential>;
   readonly resolve: (
     rawToken: string,
+    purpose?: "command-step",
   ) => Effect.Effect<McpInvocationContext.McpThreadInvocationScope | undefined>;
   readonly touch: (threadId: ThreadId) => Effect.Effect<void>;
   readonly revokeProviderSession: (providerSessionId: string) => Effect.Effect<void>;
@@ -50,6 +52,7 @@ interface AliveMark {
 
 interface CredentialRecord {
   readonly tokenHash: string;
+  readonly commandStepBearerHash: string;
   readonly scope: McpInvocationContext.McpThreadInvocationScope;
   readonly lastAlive: AliveMark;
   /** Set when a request finds the token idle; only `touch` clears it, whatever the clocks do. */
@@ -125,6 +128,7 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
       const providerSessionId = yield* random.uuidV4();
       const rawToken = yield* random.randomBytes(32).pipe(Effect.map(tokenFromBytes), Effect.orDie);
       const tokenHash = yield* hashToken(rawToken);
+      const stepBearer = commandStepBearer(rawToken, tokenHash);
       const browserToolsAvailable = request.browserToolsAvailable ?? true;
       const scope: McpInvocationContext.McpThreadInvocationScope = {
         environmentId,
@@ -147,7 +151,13 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
       };
       yield* SynchronizedRef.update(state, ({ records }) => {
         const next = new Map(records);
-        next.set(tokenHash, { tokenHash, scope, lastAlive: issuedAlive, expired: false });
+        next.set(tokenHash, {
+          tokenHash,
+          commandStepBearerHash: hashCommandStepBearer(stepBearer),
+          scope,
+          lastAlive: issuedAlive,
+          expired: false,
+        });
         return { records: next };
       });
       return {
@@ -158,6 +168,7 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
           providerInstanceId: scope.thread.providerInstanceId,
           endpoint,
           authorizationHeader: `Bearer ${rawToken}`,
+          commandStepAuthorizationHeader: `Bearer ${stepBearer}`,
           browserToolsAvailable: scope.capabilities.has("preview"),
           capabilities: scope.capabilities,
         },
@@ -167,13 +178,21 @@ const makeWithOptions = Effect.fn("McpSessionRegistry.make")(function* (
 
   const resolve: McpSessionRegistryShape["resolve"] = Effect.fn("McpSessionRegistry.resolve", {
     attributes: routineSpan,
-  })(function* (rawToken) {
+  })(function* (rawToken, purpose) {
     if (rawToken.length === 0) return undefined;
-    const tokenHash = yield* hashToken(rawToken);
+    if (purpose === "command-step" && !/^[a-f0-9]{64}\.[\w-]{43}$/.test(rawToken)) {
+      return undefined;
+    }
+    const tokenHash =
+      purpose === "command-step" ? rawToken.slice(0, 64) : yield* hashToken(rawToken);
+    const stepBearerHash = purpose === "command-step" ? hashCommandStepBearer(rawToken) : undefined;
     const alive = yield* currentAliveMark;
     return yield* SynchronizedRef.modify(state, ({ records }) => {
       const record = records.get(tokenHash);
       if (!record || record.expired) return [undefined, { records }] as const;
+      if (stepBearerHash !== undefined && stepBearerHash !== record.commandStepBearerHash) {
+        return [undefined, { records }] as const;
+      }
       if (idleMs(record.lastAlive, alive) > livenessWindowMs) {
         const next = new Map(records);
         next.set(tokenHash, { ...record, expired: true });

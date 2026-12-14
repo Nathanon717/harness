@@ -51,6 +51,10 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
     expect(token.length).toBeGreaterThan(20);
 
     const resolved = yield* registry.resolve(token);
+    const stepBearer = issued.config.commandStepAuthorizationHeader?.slice("Bearer ".length) ?? "";
+    expect(yield* registry.resolve(stepBearer)).toBeUndefined();
+    expect(yield* registry.resolve(token, "command-step")).toBeUndefined();
+    expect((yield* registry.resolve(stepBearer, "command-step"))?.thread.threadId).toBe(threadId);
     expect(resolved?.thread.threadId).toBe(threadId);
     expect(resolved?.capabilities).toEqual(
       new Set(["preview", "orchestration", "worktree", "pull-requests", "issues"]),
@@ -58,6 +62,7 @@ it.effect("stores only a token hash, resolves the bearer token, and revokes by t
 
     yield* registry.revokeThread(threadId);
     expect(yield* registry.resolve(token)).toBeUndefined();
+    expect(yield* registry.resolve(stepBearer, "command-step")).toBeUndefined();
 
     timestamp += 2_000;
   }),
