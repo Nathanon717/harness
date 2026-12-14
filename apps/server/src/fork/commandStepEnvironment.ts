@@ -20,12 +20,22 @@ export function commandStepBinDirectory(stateDir: string) {
   return NodePath.join(stateDir, "command-step-bin");
 }
 
-export function commandStepEnvironment(session: McpProviderSessionConfig | undefined) {
+// Windows passes variables into WSL only when WSLENV names them.
+const stepWslEnv = (existing: string | undefined) =>
+  NodePath.delimiter === ";"
+    ? { WSLENV: [existing, "T3_STEP_URL:T3_STEP_AUTH"].filter(Boolean).join(":") }
+    : {};
+
+export function commandStepEnvironment(
+  session: McpProviderSessionConfig | undefined,
+  existingWslEnv: string | undefined = process.env.WSLENV,
+) {
   return session?.commandStepAuthorizationHeader === undefined
     ? {}
     : {
         T3_STEP_URL: new URL(commandStepRoute, session.endpoint).href,
         T3_STEP_AUTH: session.commandStepAuthorizationHeader,
+        ...stepWslEnv(existingWslEnv),
       };
 }
 

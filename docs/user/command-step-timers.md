@@ -13,6 +13,8 @@ Use 1–64 lowercase letters, digits, dots, underscores, or hyphens for the ID. 
 
 Steps attach to the most recently started command still running in the thread. If the thread runs shell commands concurrently, a timer can disappear when a different command finishes.
 
+On Windows, scripts that run inside WSL (for example `wsl make test`) can call `t3-emit` too. WSL picks it up from the Windows `PATH`, and the step is reported through Windows.
+
 ## Package script
 
 If the build fails, its step closes as interrupted when the command finishes.

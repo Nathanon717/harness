@@ -30,6 +30,12 @@ export const layer = Layer.effectDiscard(
     const shell = [
       "#!/bin/sh",
       '[ -n "${T3_STEP_URL-}" ] && [ -n "${T3_STEP_AUTH-}" ] || exit 0',
+      // Inside WSL the runtime path below is a Windows path, so hand off to the .cmd shim.
+      ...(windows
+        ? [
+            'if [ -n "${WSL_DISTRO_NAME-}" ]; then cmd.exe /d /c "$(wslpath -w "$0.cmd")" "$@" >/dev/null 2>&1 </dev/null; exit 0; fi',
+          ]
+        : []),
       ...(electron === "1" ? ["export ELECTRON_RUN_AS_NODE=1"] : []),
       `${shellRuntime.join(" ")} __t3-emit "$@" >/dev/null 2>&1`,
       "exit 0",
