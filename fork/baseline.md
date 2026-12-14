@@ -51,6 +51,7 @@ The setup above runs Vitest in WSL. Run from the Windows checkout after merging 
 Observed on Dec 14:
 
 - `ws.test.ts` > `getWorktreeThreadIds finds a thread that stores a symlink alias of the worktree`: Windows denied symlink creation in Temp with `EPERM` while setting up the test.
+- `AntigravityChildWork.test.ts` > `detects unread high-priority inbox wakes and trailing waking SYSTEM_MESSAGE steps` and `reads no transcript outside the child's own profile path`, and `AntigravityAdapterV2.test.ts` > `serves confined reads and leaves edits to the agent's diff tools` and `reads the folders the policy adds until they change or are removed`: the same symlink `EPERM` in setup.
 
 ## Not run
 

@@ -312,6 +312,66 @@ describe("CommandSteps", () => {
     }).pipe(Effect.provide(services)),
   );
 
+  it.effect("streams an Antigravity child's count from its subagent record", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sink = yield* EventSink.EventSinkV2;
+      const parentThreadId = ThreadId.make("antigravity-parent");
+      const childThreadId = ThreadId.make("thread:subagent:antigravity-child");
+      const antigravity = ProviderDriverKind.make("antigravity");
+      const antigravityInstance = ProviderInstanceId.make("antigravity");
+      const writeChild = (usedTokens: number, updatedAt: number) => {
+        const nodeId = NodeId.make("antigravity-child-node");
+        return sink.write({
+          events: [
+            {
+              id: EventId.make(`antigravity-child-${updatedAt}`),
+              type: "subagent.updated",
+              threadId: parentThreadId,
+              nodeId,
+              driver: antigravity,
+              providerInstanceId: antigravityInstance,
+              occurredAt: at(updatedAt),
+              payload: {
+                id: nodeId,
+                threadId: parentThreadId,
+                runId: null,
+                parentNodeId: NodeId.make("antigravity-root"),
+                origin: "provider_native",
+                createdBy: "agent",
+                driver: antigravity,
+                providerInstanceId: antigravityInstance,
+                providerThreadId: null,
+                childThreadId,
+                nativeTaskRef: null,
+                prompt: "Investigate",
+                title: "Researcher",
+                model: null,
+                status: "running",
+                result: null,
+                startedAt: at(1),
+                completedAt: null,
+                updatedAt: at(updatedAt),
+                usedTokens,
+              },
+            },
+          ],
+        });
+      };
+      yield* createThread(parentThreadId);
+      yield* writeChild(1_000, 10);
+      const frames = yield* Queue.unbounded<ThreadTokenCount>();
+      yield* steps.subscribeTokens(childThreadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(frames, frame)),
+        Effect.forkScoped,
+      );
+      assert.isNull(yield* Queue.take(frames));
+      assert.strictEqual(yield* Queue.take(frames), 1_000);
+      yield* writeChild(4_000, 20);
+      assert.strictEqual(yield* Queue.take(frames), 4_000);
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("records a failed end in history", () =>
     Effect.gen(function* () {
       const steps = yield* CommandSteps;

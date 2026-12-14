@@ -694,6 +694,7 @@ export interface AcpAdapterV2Flavor {
   }) => Effect.Effect<{
     readonly entries: ReadonlyArray<AcpSubagentTranscriptEntry>;
     readonly model?: string | undefined;
+    readonly usedTokens?: number | undefined;
   }>;
   readonly supportsCompaction?: boolean;
   /** Sends `/compact` as a prompt, only to sessions whose advertised commands include `compact`. */
@@ -5215,17 +5216,29 @@ export const makeAcpAdapterV2 = Effect.fn("makeAcpAdapterV2")(function* (
               const nativeTaskId =
                 subagent.task.nativeTaskRef?.nativeId ?? String(subagent.task.id);
               const siblings = yield* subagentSiblings(subagent);
-              const { entries, model } = yield* readTranscript({
+              const { entries, model, usedTokens } = yield* readTranscript({
                 sessionId: subagent.rootSessionId,
                 nativeTaskId,
                 childSessionId: subagent.childSessionId,
                 launch: { title: subagent.task.title, prompt: subagent.task.prompt },
                 siblings,
                 finalize,
-              }).pipe(Effect.catchCause(() => Effect.succeed({ entries: [], model: undefined })));
+              }).pipe(
+                Effect.catchCause(() =>
+                  Effect.succeed({ entries: [], model: undefined, usedTokens: undefined }),
+                ),
+              );
               if (stop !== undefined && (yield* Deferred.isDone(stop))) return false;
-              if (model !== undefined && model !== subagent.task.model) {
-                subagent.task = { ...subagent.task, model, updatedAt: yield* DateTime.now };
+              const modelChanged = model !== undefined && model !== subagent.task.model;
+              const tokensChanged =
+                usedTokens !== undefined && usedTokens !== subagent.task.usedTokens;
+              if (modelChanged || tokensChanged) {
+                subagent.task = {
+                  ...subagent.task,
+                  ...(modelChanged ? { model } : {}),
+                  ...(tokensChanged ? { usedTokens } : {}),
+                  updatedAt: yield* DateTime.now,
+                };
                 yield* emitProviderEvent({
                   type: "subagent.updated",
                   driver,

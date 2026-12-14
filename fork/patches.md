@@ -50,6 +50,12 @@ The mobile agents sheet shows each subagent's token count in place of the status
 - `apps/web/src/components/chat/V2LifecycleRow.tsx`: one import line, and `<SubagentTokens …/>` before `<AgentElapsed>` in the in-chat subagent row's trailing part, so its activity text truncates earlier. Code: `apps/web/src/fork/SubagentTokens.tsx`.
 - `apps/web/src/components/chat/ThreadRelationshipsControl.tsx`: one import line, and `<SubagentTokens … inline />` before the lineage row's compact `<AgentElapsed>`.
 
+Antigravity's native children have child threads but no provider turns, so their count comes from the newest `PLANNER_RESPONSE` usage in each child's transcript (`apps/server/src/fork/antigravityChildTokens.ts`), carried on the subagent record as `usedTokens`. The token stream falls back to that record, and its `subagent.updated` events on the parent thread, for an Antigravity child.
+
+- `packages/contracts/src/orchestrationV2.ts`: the optional `usedTokens` field on `OrchestrationV2Subagent`, after `executedModel`.
+- `apps/server/src/provider/acp/AntigravityChildWork.ts`: one import, and `readAntigravitySubagentTranscript` returns `usedTokens` beside `model` (summed across a batch's children).
+- `packages/provider-acp/src/server/adapter.ts`: `readSubagentTranscript`'s result type gains `usedTokens`, and `drainSubagentTranscript` emits `subagent.updated` when it or the model changes.
+
 ## Plan formatting
 
 Plan files carry protocol lines that sync rewrites verbatim, so the formatter must leave them alone.

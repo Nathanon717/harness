@@ -26,6 +26,10 @@ import {
   isCutAntigravityToolText,
   sanitizeAntigravityToolPayload,
 } from "./AntigravityProtocol.ts";
+import {
+  latestAntigravityContextTokens,
+  sumAntigravityChildTokens,
+} from "../../fork/antigravityChildTokens.ts";
 
 // Field numbers from the runtime's trajectory protos (exa.cortex_pb).
 const STEP_METADATA = 5;
@@ -1083,6 +1087,7 @@ async function resolveAntigravityInvokeRecord(
 interface SubagentTranscript {
   readonly entries: ReadonlyArray<AcpSubagentTranscriptEntry>;
   readonly model?: string | undefined;
+  readonly usedTokens?: number | undefined;
 }
 
 /** agy names the model a session ran only on its `PLANNER_RESPONSE` transcript steps. */
@@ -1128,7 +1133,7 @@ export const readAntigravitySubagentTranscript = Effect.fn("readAntigravitySubag
             () => undefined,
           );
           if (raw === undefined || raw.contents.length === 0)
-            return { entries: [], model: undefined };
+            return { entries: [], model: undefined, usedTokens: undefined };
           const launch = launches[index];
           // Prefix even a lone child, so its item ids hold when a sibling appears later.
           const entries = transcriptToSubagentEntries(raw.contents, {
@@ -1138,13 +1143,19 @@ export const readAntigravitySubagentTranscript = Effect.fn("readAntigravitySubag
             finalize: input.finalize,
             truncated: raw.truncated,
           }).map((entry) => ({ ...entry, childKey: child.conversationId }));
-          return { entries, model: latestPlannerModel(raw.contents) };
+          return {
+            entries,
+            model: latestPlannerModel(raw.contents),
+            usedTokens: latestAntigravityContextTokens(raw.contents),
+          };
         }),
       );
       // A batch's children share one subagent record, so it names a model only when they agree.
       const models = new Set(perChild.flatMap((child) => child.model ?? []));
       const model = models.size === 1 ? [...models][0] : undefined;
-      if (!multiChild) return { entries: perChild.flatMap((child) => child.entries), model };
+      const usedTokens = sumAntigravityChildTokens(perChild);
+      if (!multiChild)
+        return { entries: perChild.flatMap((child) => child.entries), model, usedTokens };
       // Undated entries inherit their child's previous timestamp so the comparator stays total.
       const entries = perChild
         .flatMap((child) => {
@@ -1158,7 +1169,7 @@ export const readAntigravitySubagentTranscript = Effect.fn("readAntigravitySubag
         .map((keyed, position) => ({ ...keyed, position }))
         .sort((left, right) => left.ms - right.ms || left.position - right.position)
         .map(({ entry }) => entry);
-      return { entries, model };
+      return { entries, model, usedTokens };
     };
     return yield* Effect.tryPromise({
       try: read,
