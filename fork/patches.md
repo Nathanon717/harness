@@ -20,19 +20,9 @@ Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndic
 
 ## Command step events
 
-The server installs `t3-emit` shims in its state directory, and (outside dev) beside the desktop's `t3` launcher in `<T3 home>/bin` so the command exists in every terminal. It accepts thread-scoped events. `apps/server/src/fork/CommandSteps.ts` tracks running steps and stores finished ones.
+The step subscription currently streams nothing. The existing context window indicators still consume it on web and mobile.
 
-Web and mobile show running timers through the existing context window indicator hooks above.
-
-When validating the packaged desktop app, run a project script that calls `t3-emit` from an agent shell and check that its timer appears. The dev server verification leaves the packaged CLI and shim paths untested.
-
-- `apps/server/src/bin.ts`: dispatches the hidden `__t3-emit` command before loading the full CLI.
-- `apps/server/src/server.ts`: imports and registers the fork HTTP route and shim installer, and provides the shared command step service to HTTP and WebSocket routes.
-- `apps/server/src/mcp/McpSessionRegistry.ts`: derives a step-only bearer at MCP credential issuance and resolves it against the same thread, liveness window and revocation. `McpSessionRegistry.test.ts` checks the credential boundary and revocation.
-- `packages/provider-core/src/server/mcpSession.ts`: adds the optional step bearer to the in-process session config.
-- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: prepends the shim directory to the adapter's PATH and adds the per-session URL and bearer to query launches.
-- `apps/server/src/orchestration-v2/Adapters/CodexAdapterV2.ts`: prepends the shim directory to the app-server PATH and adds the per-session URL and bearer to per-thread shell config.
-- `apps/server/src/provider/Drivers/AntigravityDriver.ts`: in `makeRuntime`, looks up the thread's MCP session using the ACP launch environment and adds the shim PATH, URL, and bearer when spawning `agy` for that thread.
+- `apps/server/src/server.ts` provides the shared command step service to the WebSocket routes.
 - `packages/contracts/src/rpc.ts`: imports and exports the fork schemas, declares `fork.subscribeCommandSteps` and registers its streaming RPC.
 - `apps/server/src/auth/RpcAuthorization.ts`: requires orchestration read access for the step subscription.
 - `apps/server/src/observability/RpcInstrumentation.ts`: registers the step subscription in the orchestration RPC aggregate.

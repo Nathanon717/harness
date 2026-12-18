@@ -73,10 +73,7 @@ if (
   const launcher =
     process.argv[2] === "__service-launcher" ? await import("./cli/serviceLauncher.ts") : undefined;
   const launcherOptions = launcher?.parseServiceLauncherArgs(process.argv.slice(3));
-  if (process.argv[2] === "__t3-emit") {
-    const { emitCommandStep } = await import("./fork/commandStepEmitter.ts");
-    await emitCommandStep(process.argv.slice(3), process.env);
-  } else if (launcher !== undefined && launcherOptions !== undefined) {
+  if (launcher !== undefined && launcherOptions !== undefined) {
     await launcher.runServiceLauncherCli(launcherOptions);
   } else if (process.argv[2] === "__process-launcher") {
     // Single executables host the launcher here; other builds run it with `node -e`.

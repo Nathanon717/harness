@@ -6,7 +6,6 @@ import {
   type ProviderInstallState,
   ProviderSetupError,
   RuntimeMode,
-  ThreadId,
   type ServerProvider,
   settingsSecretLiteral,
 } from "@t3tools/contracts";
@@ -47,7 +46,6 @@ import * as ChildProcessSpawner from "effect/process/ChildProcessSpawner";
 import * as AcpErrors from "effect-acp/errors";
 
 import * as ProviderHost from "@t3tools/provider-core/server/ProviderHost";
-import { commandStepEnvironment, withCommandStepPath } from "../../fork/commandStepEnvironment.ts";
 import {
   isAntigravityTextGenerationAvailable,
   makeAntigravityTextGeneration,
@@ -405,7 +403,6 @@ export const AntigravityDriver: ProviderDriver<
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
     const host = yield* ProviderHost.ProviderHost;
-    const mcpSessions = yield* McpProviderSessions.McpProviderSessions;
     const selfInvocation = yield* resolveSelfInvocation();
     const driverScope = yield* Effect.scope;
     const installation = yield* AntigravityInstallation.AntigravityInstallation;
@@ -748,18 +745,11 @@ export const AntigravityDriver: ProviderDriver<
       // `buildAntigravityAcpSpawnInput` sets `extendEnv: false`, so thread variables only reach the
       // agent's shell through `baseEnv`.
       const { processEnvironment: threadEnvironment, profileMcpLogFile, ...runtimeInput } = input;
-      const threadId = threadEnvironment?.T3CODE_THREAD_ID;
-      const mcpSession =
-        threadId === undefined ? undefined : yield* mcpSessions.read(ThreadId.make(threadId));
-      const baseEnv = { ...processEnvironment, ...threadEnvironment };
       const { executable, spawn, profileMcpNames } = yield* prepareSpawn(
         runtimeInput.cwd,
-        mcpSession?.commandStepAuthorizationHeader === undefined
-          ? baseEnv
-          : withCommandStepPath(
-              { ...baseEnv, ...commandStepEnvironment(mcpSession) },
-              host.paths.stateDir,
-            ),
+        threadEnvironment === undefined
+          ? processEnvironment
+          : { ...processEnvironment, ...threadEnvironment },
         profileMcpLogFile,
       );
       const runtime = yield* makeAntigravityAcpRuntime({
