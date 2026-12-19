@@ -63,7 +63,6 @@ APP_VARIANT=development REACT_NATIVE_PACKAGER_HOSTNAME=100.101.71.59 EXPO_OFFLIN
 ```
 
 - Never set `CI=1`: it turns off reloads.
-- For emulator checks, put `%LOCALAPPDATA%\Android\Sdk\platform-tools` before WinGet on PATH so shell commands and the Device panel use the same ADB version.
 - If startup stalls at `Starting Metro Bundler` before opening the port, use the two-worker command above. Allow about a minute for the initial file crawl.
 - Start it detached so it survives the agent session and T3 Code restarting (the user asked for this). `~/t3-metro/metro.cmd` holds the command above and logs to `~/t3-metro/metro.log`; run it as a one-off scheduled task: `schtasks /create /tn t3-metro /sc once /st 23:59 /f /tr "cmd /c \"%USERPROFILE%\t3-metro\metro.cmd\""` then `schtasks /run /tn t3-metro`.
 - A stale Metro can keep the port but fail: the phone shows "Failed to download remote update", and the manifest (`curl -H 'expo-platform: android' -H 'accept: application/expo+json' http://100.101.71.59:8081/`) hangs or returns 500. Kill the port's owner (from `netstat -ano`) and start it again.
