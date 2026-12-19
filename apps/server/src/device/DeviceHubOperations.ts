@@ -10,7 +10,7 @@ import * as Duration from "effect/Duration";
 import * as Effect from "effect/Effect";
 import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
-import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
+import { HttpClient, HttpClientError, HttpClientRequest, HttpClientResponse } from "effect/http";
 
 import type { DeviceHostReady, DeviceOperations, HostDevice } from "./DeviceHost.ts";
 
@@ -46,13 +46,6 @@ const AVDMANAGER_LIST_FAILED = "[android-utils] Failed to run `avdmanager list a
 // expo-device-hub 0.26.1 starts its boot error with this when the emulator process already ended.
 const HUB_EMULATOR_PROCESS_ENDED = "The emulator process for ";
 const GETPROP_LINE = /^\[([^\]]+)\]: \[(.*)\]$/;
-const HubErrorBody = Schema.Struct({ error: Schema.String });
-const decodeHubErrorBody = Schema.decodeUnknownOption(Schema.fromJsonString(HubErrorBody));
-/** The hub's `{ ok: false, error }` body names the real failure, such as an adb deadline. */
-const hubErrorDetail = (body: string) =>
-  (Option.getOrUndefined(decodeHubErrorBody(body))?.error ?? body).trim().slice(0, 500) ||
-  undefined;
-const isDeviceOperationError = Schema.is(DeviceOperationError);
 const runsOnXcode26Runtime = (version: string) => Number(/^iOS (\d+)/.exec(version)?.[1]) <= 26;
 const DEFAULT_DISPLAY_SCREENSHOT = `f=$(mktemp -t t3-screenshot) || exit 1
 trap 'rm -f "$f"' 0
@@ -660,32 +653,21 @@ export const makeDeviceHubOperations = (options: {
         ),
       )
       .pipe(
-        Effect.flatMap(
-          Effect.fnUntraced(function* (response) {
-            if (response.status >= 200 && response.status < 300) {
-              return new Uint8Array(yield* response.arrayBuffer);
-            }
-            const detail = hubErrorDetail(
-              yield* response.text.pipe(Effect.orElseSucceed(() => "")),
-            );
-            return yield* new DeviceOperationError({
-              operation: "screenshot",
-              reason: "hub_rejected",
-              ...(detail ? { detail } : {}),
-              cause: `HTTP ${response.status}`,
-            });
-          }),
-        ),
+        Effect.flatMap(HttpClientResponse.filterStatusOk),
+        Effect.flatMap((response) => response.arrayBuffer),
+        Effect.map((buffer) => new Uint8Array(buffer)),
         Effect.scoped,
         Effect.timeout(SCREENSHOT_TIMEOUT),
-        Effect.mapError((cause) =>
-          isDeviceOperationError(cause)
-            ? cause
-            : new DeviceOperationError({
-                operation: "screenshot",
-                reason: "request_failed",
-                cause,
-              }),
+        Effect.mapError(
+          (cause) =>
+            new DeviceOperationError({
+              operation: "screenshot",
+              reason:
+                HttpClientError.isHttpClientError(cause) && cause.reason._tag === "StatusCodeError"
+                  ? "hub_rejected"
+                  : "request_failed",
+              cause,
+            }),
         ),
         Effect.catchIf(
           (error) =>
