@@ -100,3 +100,7 @@ That left 15. In a final run of those 15 (`logs/e2e-web/final-summary.txt`), `te
 - Android standalone: 24 passed. Android modules: 194 passed.
 - Web E2E: 367 passed, 14 failed of 381 (see Full-suite result). 4 more pass only on some runs.
 - Both checkouts are at `53ed3f092eda97592efb047460405ff4d209a1dd` with an empty `git status --short`: `C:\stuff\dev\harness` and `~/t3-harness-wsl.op3DQ8/repo`.
+
+## Android emulator for the Device panel
+
+The Device panel's AVD is `Medium_Phone_API_36` (Google Play, API 36, `~/.android/avd/Medium_Phone.avd`). It needs `hw.ramSize = 4096` in its `config.ini`. At the default 2048 it swapped about 900 MB after a day up, `adb shell dumpsys power` took 3 s, and every screenshot failed: the device hub gives that command 5 s, queue time included, and reports `could not read power state … command deadline exceeded after 5000ms`. Changing RAM takes effect only on a cold boot (`device_close` with `shutdown=true`, then `device_open`). At 4096 the same command takes about 20 ms.

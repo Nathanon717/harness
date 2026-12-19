@@ -53,3 +53,11 @@ Antigravity's native children have child threads but no provider turns, so their
 Plan files carry protocol lines that sync rewrites verbatim, so the formatter must leave them alone.
 
 - `vite.config.ts`: `"fork/plans/**"` in `fmt.ignorePatterns`, after `".macroscope/ignore.md"`.
+
+## Device hub error details
+
+A failed device screenshot shows the hub's own error (such as an adb deadline) in place of "The device hub could not complete the request", so an agent can tell an overloaded emulator from a closed one.
+
+- `packages/contracts/src/device.ts`: an optional `detail` field on `DeviceOperationError`, and one `if` at the top of its `message` that uses it for `hub_rejected`.
+- `apps/server/src/device/DeviceHubOperations.ts`: `hubErrorDetail` and `isDeviceOperationError` beside the top-level constants, and `screenshot` reads the hub's error body instead of `filterStatusOk`.
+- `apps/server/src/mcp/McpHttpServer.ts`: the `device_screenshot` `hub_rejected` advice adds a cold boot for repeated command deadlines.
