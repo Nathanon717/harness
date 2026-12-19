@@ -43,6 +43,12 @@ Add a second Claude instance in **Settings → Providers** (or **Add Claude acco
 - **Task lists**: Add `CLAUDE_CODE_ENABLE_TODO_TOOLS=1` in the instance's **Environment → Variables** to show Claude's task list progress in web and desktop threads.
 - **Auto mode**: Uses Claude Code's native auto mode (disabled if `disableAutoMode` is set in Claude's managed, user, or project settings). See [Permission modes](./permission-modes.md).
 
+## Long-running commands
+
+When a Claude shell command has been running for 15 seconds, its description and elapsed time appear above the composer on desktop, web, and mobile. The timer uses the command text if Claude gives it no description. On desktop and web, hover over a shortened label to read it in full.
+
+Background commands keep their timers after Claude finishes replying. A timer clears when its command ends. To see a Claude subagent's command timers, open that subagent's thread.
+
 ## Skills and MCP sign-in
 
 - **Skills**: Loaded from `<CLAUDE_CONFIG_DIR>/skills`, the project's `.claude/skills` (config dir wins on name collisions), and enabled Claude plugins (e.g. `plugin:review`). Invoke via `$`. Send `disable-model-invocation` skills one per message.

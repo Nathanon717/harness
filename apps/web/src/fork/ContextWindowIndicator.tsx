@@ -1,7 +1,8 @@
 import type { ContextWindowSnapshot } from "@t3tools/client-runtime/state/context-window";
 import { toServerClock } from "@t3tools/client-runtime/clock";
-import type { ScopedThreadRef } from "@t3tools/contracts";
+import type { RunningCommandSteps, ScopedThreadRef } from "@t3tools/contracts";
 
+import { Tooltip, TooltipPopup, TooltipTrigger } from "../components/ui/tooltip";
 import { useNowSecond } from "../hooks/useNowSecond";
 import { useFormattingLocale } from "../i18n/I18nProvider";
 import { formatContextWindowTokens } from "../lib/contextWindow";
@@ -27,10 +28,12 @@ export function ContextWindowIndicator({
   const hasSteps = threadRef !== null && steps != null && steps.length > 0;
   if (snapshot === null && !hasSteps) return null;
   return (
-    <div className="flex flex-wrap justify-end gap-x-3 gap-y-1 px-3 pb-1 text-muted-foreground text-xs tabular-nums">
+    <div className="flex min-w-0 justify-end gap-x-3 overflow-hidden px-3 pb-1 text-muted-foreground text-xs tabular-nums empty:hidden">
       {hasSteps && <CommandStepTimers environmentId={threadRef.environmentId} steps={steps} />}
       {snapshot !== null && (
-        <span>ctx {formatContextWindowTokens(snapshot.usedTokens, formattingLocale)}</span>
+        <span className="shrink-0">
+          ctx {formatContextWindowTokens(snapshot.usedTokens, formattingLocale)}
+        </span>
       )}
     </div>
   );
@@ -41,16 +44,21 @@ function CommandStepTimers({
   steps,
 }: {
   readonly environmentId: ScopedThreadRef["environmentId"];
-  readonly steps: ReadonlyArray<{ readonly id: string; readonly startedAt: number }>;
+  readonly steps: RunningCommandSteps;
 }) {
   const now = toServerClock(environmentId, useNowSecond());
-  return steps.map(({ id, startedAt }) => {
-    const seconds = Math.max(0, Math.floor((now - startedAt) / 1000));
+  return steps.map(({ id, label, startedAt }) => {
+    const seconds = Math.floor((now - startedAt) / 1000);
+    if (seconds < 15) return null;
     const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
     return (
-      <span key={id} className="min-w-0 wrap-anywhere">
-        {id} {elapsed}
-      </span>
+      <Tooltip key={id}>
+        <TooltipTrigger render={<span className="flex min-w-0 gap-1" />}>
+          <span className="truncate">{label}</span>
+          <span className="shrink-0">{elapsed}</span>
+        </TooltipTrigger>
+        <TooltipPopup>{label}</TooltipPopup>
+      </Tooltip>
     );
   });
 }

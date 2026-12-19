@@ -41,6 +41,10 @@ export function ContextWindowIndicator() {
   );
   const hasSteps = selectedThreadDetailRef !== null && steps != null && steps.length > 0;
   const now = useVisibleSecondClock(hasSteps);
+  const serverNow = hasSteps ? toServerClock(selectedThreadDetailRef.environmentId, now) : 0;
+  const visibleSteps = hasSteps
+    ? steps.filter(({ startedAt }) => serverNow - startedAt >= 15_000)
+    : [];
   const providerThread =
     projection?.providerThreads.find(
       (thread) => thread.id === projection.thread.activeProviderThreadId,
@@ -53,26 +57,23 @@ export function ContextWindowIndicator() {
           latestProviderTurnTokenUsage(keptProviderTurns(projection), projection, providerThread),
           providerThread,
         );
-  if (snapshot === null && !hasSteps) return null;
+  if (snapshot === null && visibleSteps.length === 0) return null;
   return (
-    <View className="flex-row flex-wrap justify-end gap-x-3 gap-y-1 px-3 pb-1">
-      {hasSteps &&
-        steps.map(({ id, startedAt }) => {
-          const seconds = Math.max(
-            0,
-            Math.floor(
-              (toServerClock(selectedThreadDetailRef.environmentId, now) - startedAt) / 1000,
-            ),
-          );
-          const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-          return (
-            <Text key={id} className="max-w-full text-xs tabular-nums text-foreground-muted">
-              {id} {elapsed}
+    <View className="flex-row justify-end gap-x-3 overflow-hidden px-3 pb-1">
+      {visibleSteps.map(({ id, label, startedAt }) => {
+        const seconds = Math.floor((serverNow - startedAt) / 1000);
+        const elapsed = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+        return (
+          <View key={id} className="min-w-0 shrink flex-row gap-x-1">
+            <Text numberOfLines={1} className="shrink text-xs text-foreground-muted">
+              {label}
             </Text>
-          );
-        })}
+            <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">{elapsed}</Text>
+          </View>
+        );
+      })}
       {snapshot !== null && (
-        <Text className="text-xs tabular-nums text-foreground-muted">
+        <Text className="shrink-0 text-xs tabular-nums text-foreground-muted">
           ctx {formatTokens(snapshot.usedTokens, locale)}
         </Text>
       )}

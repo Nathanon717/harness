@@ -18,10 +18,12 @@ Shows `ctx 123k` above the composer. Code: `apps/web/src/fork/ContextWindowIndic
 
 - `package.json`: one `"dev:live"` script line (`node fork/dev-live.mjs`), after `"dev:web"`.
 
-## Command step events
+## Automatic command timers
 
-The step subscription currently streams nothing. The existing context window indicators still consume it on web and mobile.
+The step subscription streams running foreground and background commands. The web and mobile context window indicators show their labels and elapsed time after 15 seconds.
 
+- `packages/contracts/src/orchestrationV2.ts`: one optional `commandTimerLabel` field on command execution turn items and their JSON form.
+- `apps/server/src/orchestration-v2/Adapters/ClaudeAdapterV2.ts`: one import and one spread in the command execution item builder to capture the Claude tool description.
 - `apps/server/src/server.ts` provides the shared command step service to the WebSocket routes.
 - `packages/contracts/src/rpc.ts`: imports and exports the fork schemas, declares `fork.subscribeCommandSteps` and registers its streaming RPC.
 - `apps/server/src/auth/RpcAuthorization.ts`: requires orchestration read access for the step subscription.

@@ -8,8 +8,12 @@ import {
   NodeId,
   ProviderThreadId,
   ProviderTurnId,
+  type RunningCommandSteps,
   type ThreadTokenCount,
   ThreadId,
+  TurnItemId,
+  type OrchestrationV2PendingBackgroundTask,
+  type OrchestrationV2TurnItemStatus,
 } from "@t3tools/contracts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as DateTime from "effect/DateTime";
@@ -79,6 +83,145 @@ const createThread = Effect.fnUntraced(function* (id: ThreadId) {
 });
 
 describe("CommandSteps", () => {
+  it.effect("streams running commands and keeps a background shell in its owning thread", () =>
+    Effect.gen(function* () {
+      const steps = yield* CommandSteps;
+      const sink = yield* EventSink.EventSinkV2;
+      const childThreadId = ThreadId.make("command-child");
+      const providerThreadId = ProviderThreadId.make("command-provider-thread");
+      const foregroundId = TurnItemId.make("item:foreground");
+      const backgroundId = TurnItemId.make("item:background");
+
+      const writeCommand = (
+        id: TurnItemId,
+        owner: ThreadId,
+        status: OrchestrationV2TurnItemStatus,
+        startedAt: number,
+        updatedAt: number,
+        label?: string,
+      ) =>
+        sink.write({
+          events: [
+            {
+              id: EventId.make(`${id}-${updatedAt}`),
+              type: "turn-item.updated",
+              threadId: owner,
+              occurredAt: at(updatedAt),
+              payload: {
+                type: "command_execution",
+                id,
+                threadId: owner,
+                providerThreadId,
+                providerTurnId: null,
+                runId: null,
+                nodeId: null,
+                nativeItemRef: null,
+                parentItemId: null,
+                ordinal: 1,
+                status,
+                title: "Work log title",
+                input: "sleep 40",
+                ...(label === undefined ? {} : { commandTimerLabel: label }),
+                startedAt: at(startedAt),
+                completedAt: status === "completed" ? at(updatedAt) : null,
+                updatedAt: at(updatedAt),
+              },
+            },
+          ],
+        });
+      const writeRoster = (
+        pendingBackgroundTasks: ReadonlyArray<OrchestrationV2PendingBackgroundTask>,
+        ms: number,
+      ) =>
+        sink.write({
+          events: [
+            {
+              id: EventId.make(`command-roster-${ms}`),
+              type: "provider-thread.updated",
+              threadId,
+              driver,
+              providerInstanceId,
+              occurredAt: at(ms),
+              payload: {
+                id: providerThreadId,
+                driver,
+                providerInstanceId,
+                providerSessionId: null,
+                appThreadId: threadId,
+                ownerNodeId: null,
+                nativeThreadRef: null,
+                nativeConversationHeadRef: null,
+                status: "active",
+                firstRunOrdinal: null,
+                lastRunOrdinal: null,
+                handoffIds: [],
+                forkedFrom: null,
+                pendingBackgroundTasks,
+                nativeMetadata: null,
+                goal: null,
+                createdAt: at(1),
+                updatedAt: at(ms),
+              },
+            },
+          ],
+        });
+
+      yield* createThread(threadId);
+      yield* createThread(childThreadId);
+      const parentFrames = yield* Queue.unbounded<RunningCommandSteps>();
+      const childFrames = yield* Queue.unbounded<RunningCommandSteps>();
+      yield* steps.subscribe(threadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(parentFrames, frame)),
+        Effect.forkScoped,
+      );
+      yield* steps.subscribe(childThreadId).pipe(
+        Stream.runForEach((frame) => Queue.offer(childFrames, frame)),
+        Effect.forkScoped,
+      );
+      assert.deepEqual(yield* Queue.take(parentFrames), []);
+      assert.deepEqual(yield* Queue.take(childFrames), []);
+
+      yield* writeCommand(foregroundId, threadId, "running", 10, 10, "Wait for the build");
+      assert.deepEqual(yield* Queue.take(parentFrames), [
+        { id: foregroundId, startedAt: 10, label: "Wait for the build" },
+      ]);
+      const throughSequence = yield* sink.latestSequence({ threadId });
+      const storedCommands = yield* sink
+        .stream({ threadId, throughSequence, eventType: "turn-item.updated" })
+        .pipe(Stream.runCollect);
+      assert.deepInclude(storedCommands[0]?.event.payload, {
+        commandTimerLabel: "Wait for the build",
+      });
+      yield* writeCommand(foregroundId, threadId, "completed", 10, 20, "Wait for the build");
+      assert.deepEqual(yield* Queue.take(parentFrames), []);
+
+      const backgroundTask = {
+        kind: "command",
+        taskId: "task-1",
+        itemId: backgroundId,
+        parentTaskId: "subagent-1",
+        sourceThreadId: childThreadId,
+        description: "Wait in the background",
+      } as const;
+      yield* writeCommand(backgroundId, childThreadId, "running", 30, 30);
+      assert.deepEqual(yield* Queue.take(childFrames), [
+        { id: backgroundId, startedAt: 30, label: "sleep 40" },
+      ]);
+      yield* writeRoster([backgroundTask], 40);
+      yield* writeCommand(backgroundId, childThreadId, "completed", 30, 50);
+      assert.deepEqual(yield* Queue.take(childFrames), [
+        { id: backgroundId, startedAt: 30, label: "Wait in the background" },
+      ]);
+      assert.deepEqual(
+        Option.getOrThrow(yield* steps.subscribe(threadId).pipe(Stream.runHead)),
+        [],
+      );
+
+      yield* writeRoster([], 60);
+      assert.deepEqual(yield* Queue.take(childFrames), []);
+    }).pipe(Effect.provide(services)),
+  );
+
   it.effect("streams the thread's newest token count, starting from the stored one", () =>
     Effect.gen(function* () {
       const steps = yield* CommandSteps;

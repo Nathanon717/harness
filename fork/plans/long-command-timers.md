@@ -38,7 +38,7 @@
 > Begin your final response by repeating 1-4 for each time you did the check, and if there was
 > a time that you failed to check.
 
-Next: Phase 2
+Next: Phase 3
 
 ## Global context
 
@@ -58,6 +58,9 @@ Next: Phase 2
 - [plan] Clients: web and `apps/mobile` (React Native). `apps/mobile-nitro` is not covered, as before. Timer labels are agent content, so there is no new copy to translate.
 
 - [Phase 1] Orchestrator ruling: the upstream-hook check diffs against `git merge-base HEAD upstream/main`, not `upstream/main` itself (upstream has moved on). `check:changed` may be verified split: lint and types on Windows, tests in WSL (WSL's type checker gets OOM-killed). Don't push semantic-emerald; its branch carries unrelated unpushed commits, the user pushes it.
+- [Phase 2] User ruling: after five workers hit the Device hub failing on emulator-5554, Phase 2 is accepted on the web proof. The Android timer check is left unverified for the user to check on their phone after updating; don't retry it.
+- [Phase 2] User ruling: workers never run `fork/update-app.ps1`; the user runs it after the plan is done. This forbids only that script (the user's daily desktop app); building and installing the mobile dev client on emulator-5554 is allowed and expected. Every phase that says to run it instead ends after commit and push, with the change verified in a dev-server browser (`test-t3-app`).
+- [Phase 2] User ruling: work autonomously, never ask the user to act on devices or the environment. The user explicitly authorizes closing, shutting down or cold-booting `emulator-5554` and releasing other AgentDevice sessions or leases on it (they are stale ones from earlier workers).
 
 ## Phases
 
@@ -75,24 +78,11 @@ Removed the CLI, HTTP and provider hooks, the Windows shims, and the user doc. `
 Verified 13 changed-file tests, Windows lint and types, 597 WSL tests, cleanup searches, the merge-base hook diff, and semantic-emerald `make`.
 Semantic-emerald cleanup is in local commit `bc160bf0a`. The user will push that branch. Delete the laptop shims after its next update.
 
-### 2. Claude threads show automatic timers
+### 2. Claude threads show automatic timers [done]
 
-**Outcome:** In a Claude thread, a foreground or background shell command that has run 15 s shows `<description> m:ss` above the composer on web and mobile, and the timer disappears when the command ends. The build is installed as the user's daily app for them to test.
-
-**Steps:**
-1. In `apps/server/src/fork/CommandSteps.ts`, track running commands per thread from the events the service already follows (`turn-item.updated`, `provider-thread.updated`), following the "Running" rule in Global context, and stream them through `subscribe`.
-2. Change `RunningCommandSteps` in `packages/contracts/src/fork/commandSteps.ts` to carry a stable id (the turn item id), the label and the start time.
-3. Add the optional label field to the `command_execution` turn item, and set it in the Claude adapter's command-item construction (around the `itemType === "command_execution"` branch, where `input.toolInput` is in scope) with one spread line that calls a fork helper.
-4. Update `apps/web/src/fork/ContextWindowIndicator.tsx` and `apps/mobile/src/fork/ContextWindowIndicator.tsx`: show only commands at 15 s or more, as label plus elapsed, truncated to fit without wrapping the bar onto extra lines; on web, show the full label on hover.
-5. Write a user doc in `docs/user/` for the new behavior (Claude only for now), and add the new hooks to `fork/patches.md`.
-6. Run the integrated pass, commit, then run `fork/update-app.ps1` as the session's last action.
-
-**Verify:** `vp test run` on the changed test files passes; `vp run check:changed <main sha>` passes; `git diff upstream/main` on each touched upstream file shows only the hooks listed in `fork/patches.md`. In a dev server (`test-t3-app`) with a cheap Claude model: a foreground `sleep 40` shows no timer before 15 s, then shows its description counting up, then disappears when it ends; a background `sleep 60` does the same; a subagent's long command shows in the child thread and not in the parent.
-
-**Implementer notes:**
-- The previous version of `CommandSteps.ts` (before the last phase's commit) has a `backgroundCommandItems` query that shows how the background roster is read: `git log -p -- apps/server/src/fork/CommandSteps.ts`.
-- Stage by path; never `git add -A`.
-- Test keep bar ([15_testing.md](../../docs/internals/15_testing.md)): one service test covering foreground, background-roster and settle transitions is enough.
+Claude foreground and background timers are streamed by `CommandSteps` and displayed above the web and React Native composers. Claude supplies the description for the timer label.
+The accepted verification was a live web pass for foreground, background, and child-thread behavior, Windows lint and types, 375 WSL changed tests, and the merge-base hook diff.
+Android timer behavior remains unverified after Device hub failures on emulator-5554. The phone check is deferred until the user updates after the plan is complete.
 
 ### 3. Antigravity threads show automatic timers
 
